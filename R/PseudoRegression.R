@@ -3,8 +3,8 @@
 #' Pseudo-Value Regression with Second-Order-Corrected Inference
 #'
 #' Fits an identity-link ordinary least-squares regression to MCF or AUMCF
-#' pseudo-values and estimates coefficient covariance using the full
-#' first-order Hajek projection, including the second-order contribution.
+#' pseudo-values and estimates coefficient covariance using HC3-adjusted
+#' first-order score contributions plus the second-order contribution.
 #'
 #' @param formula One-sided regression formula, for example
 #'   \code{~ arm + age + arm:age}.
@@ -25,11 +25,15 @@
 #'   value or one value per row of \code{data}.
 #' @param conf_level Confidence level for normal Wald intervals.
 #' @return An object of class \code{PseudoReg}. Its \code{vcov} component and
-#'   associated methods use the second-order-corrected covariance. The ordinary
-#'   \code{lm} fit is available in \code{fit}.
-#' @details The covariance uses the empirical first-order Hajek projection
-#'   \code{h11 + h12} with HC0 normalization and normal Wald inference. This
-#'   procedure assumes completely independent censoring and the regularity
+#'   associated methods use the HC3-plus-second-order covariance. The ordinary
+#'   \code{lm} fit is available in \code{fit}. The returned \code{h11} contains
+#'   the unadjusted first-order contributions, \code{h11_hc3} contains their HC3
+#'   versions, and \code{score} equals \code{h11_hc3 + h12}.
+#' @details Let \code{h} denote the OLS leverages. The covariance is constructed
+#'   from the subject-level contributions \code{h11_hc3 + h12}, where
+#'   \code{h11_hc3 = h11 / (1 - h)}. Thus, when \code{h12} is zero, the result
+#'   is exactly the ordinary HC3 covariance. Normal Wald inference is used.
+#'   This procedure assumes completely independent censoring and the regularity
 #'   conditions required for the MCF or AUMCF functional expansion.
 #' @examples
 #' set.seed(10)
@@ -93,6 +97,8 @@ PseudoReg <- function(
   design <- fit$x
   if (fit$rank != ncol(design)) stop("The regression model matrix is rank deficient.", call. = FALSE)
   if (nrow(design) <= ncol(design)) stop("The regression requires more subjects than coefficients.", call. = FALSE)
+  leverage <- stats::hatvalues(fit)
+  if (any(1 - leverage <= 0)) stop("HC3 is undefined because a leverage value is one.", call. = FALSE)
 
   process_data <- prepared$process_data
   last_time <- tapply(process_data$time, process_data$idx, max)
@@ -116,14 +122,14 @@ PseudoReg <- function(
   )
   h12 <- h12_internal[match(subject[[idx_name]], map$orig_idx), , drop = FALSE]
   h11 <- design * as.numeric(stats::residuals(fit))
-  score <- h11 + h12
-  colnames(h11) <- colnames(h12) <- colnames(score) <- colnames(design)
-  rownames(h11) <- rownames(h12) <- rownames(score) <- as.character(subject[[idx_name]])
+  h11_hc3 <- design * as.numeric(stats::residuals(fit) / (1 - leverage))
+  score <- h11_hc3 + h12
+  colnames(h11) <- colnames(h11_hc3) <- colnames(h12) <- colnames(score) <- colnames(design)
+  rownames(h11) <- rownames(h11_hc3) <- rownames(h12) <- rownames(score) <- as.character(subject[[idx_name]])
 
   n <- nrow(design)
   Ahat <- crossprod(design) / n
-  score_centered <- sweep(score, 2L, colMeans(score), FUN = "-")
-  Sigmahat <- crossprod(score_centered) / n
+  Sigmahat <- crossprod(score) / n
   Ainv <- solve(Ahat)
   covariance <- Ainv %*% Sigmahat %*% t(Ainv) / n
   dimnames(covariance) <- list(colnames(design), colnames(design))
@@ -142,7 +148,8 @@ PseudoReg <- function(
 
   structure(list(
     fit = fit, coefficients = coefficient_table, vcov = covariance,
-    pseudo = pseudo, h11 = h11, h12 = h12, score = score,
+    pseudo = pseudo, h11 = h11, h11_hc3 = h11_hc3, h12 = h12, score = score,
+    leverage = leverage, variance_method = "HC3 + second order",
     Ahat = Ahat, Sigmahat = Sigmahat, tau = tau,
     tau_effective = prepared$tau_effective, type = type, formula = formula,
     conf_level = conf_level, call = call
@@ -202,6 +209,7 @@ confint.PseudoReg <- function(object, parm, level = object$conf_level, ...) {
 #' @export
 summary.PseudoReg <- function(object, ...) {
   structure(list(call = object$call, type = object$type, tau = object$tau,
+                 variance_method = object$variance_method,
                  coefficients = object$coefficients, vcov = object$vcov),
             class = "summary.PseudoReg")
 }
@@ -214,7 +222,7 @@ print.PseudoReg <- function(x, ...) {
 
 #' @export
 print.summary.PseudoReg <- function(x, ...) {
-  cat("Second-order-corrected pseudo-value regression\n")
+  cat("HC3 and second-order-corrected pseudo-value regression\n")
   cat("Estimand:", if (x$type == "AUC") "AUMCF" else "MCF", " at tau =", x$tau, "\n\n")
   print(x$coefficients, row.names = FALSE, ...)
   invisible(x)

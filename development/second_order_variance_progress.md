@@ -118,3 +118,16 @@ No implementation action remains. Future work is limited to the separately defer
 - Known failures or unresolved questions: no material error remains in the second-order estimator. The HC3-plus-second-order construction should be described explicitly when results are shared because HC3 is a finite-sample modification and several asymptotically equivalent extensions are possible.
 - Final package check: a fresh source tarball passed `R CMD check --no-manual`, including all package tests and vignette rebuilding. Status was one warning caused by the host compiler not recognizing an R-header diagnostic flag; there were no estimator, test, code, or documentation failures.
 - Exact next action: none; the estimator and the simulation conclusion are ready for substantive review.
+
+## HC3 default: 2026-09-04
+
+- Current phase and status: `PseudoReg()` now reports HC3-plus-second-order covariance by default, matching the estimator used in the v1 calibration study.
+- Files and symbols changed: `PseudoReg()` now retains raw `h11`, adds `h11_hc3`, `leverage`, and `variance_method`, and defines `score = h11_hc3 + h12`; the documentation, README example, NEWS entry, and focused tests were updated accordingly.
+- Mathematical convention: `h11_hc3[i, ] = h11[i, ] / (1 - leverage[i])`; `h12` is not leverage-adjusted. `Sigmahat` is the uncentered outer product of the combined score, so setting `h12` to zero reproduces the ordinary HC3 covariance exactly. The final OLS bread and `1/n` scaling are unchanged.
+- API decision: raw `h11` remains available because it is the first-order projection term used in the asymptotic proof. The new `h11_hc3` component makes the finite-sample HC3 modification explicit rather than silently redefining `h11`.
+- Validation: the focused pseudo-regression file passed all 31 assertions; manual covariance reconstruction and exact HC3 reduction passed at `1e-12`; a singleton factor level that produces leverage one is rejected; the complete package test suite passed.
+- Regression integration: `variance_calibration_helpers.R` was updated so historical HC0-plus-second-order results are still computed from the raw projection components, while the v1 HC3-plus-second-order result is taken directly from `PseudoReg()`. The fixed-seed calibration validation passed.
+- Generated-file status: `man/PseudoReg.Rd` was regenerated with roxygen; README source and rendered Markdown are synchronized. No Rcpp or namespace regeneration was required.
+- Known failures or unresolved questions: none. The HC3-plus-second-order construction remains a finite-sample convention; its consistency and relation to alternative asymptotically equivalent HC3 extensions are documented in the preceding audit entry.
+- Final package check: a fresh source tarball passed `R CMD check --no-manual`, including installation, examples, the complete test suite, and vignette rebuilding. Status was one warning caused by the host compiler not recognizing an R-header diagnostic flag; there were no estimator, code, test, or documentation failures.
+- Exact next action: none.

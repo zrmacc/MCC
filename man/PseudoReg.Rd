@@ -50,18 +50,22 @@ value or one value per row of \code{data}.}
 }
 \value{
 An object of class \code{PseudoReg}. Its \code{vcov} component and
-  associated methods use the second-order-corrected covariance. The ordinary
-  \code{lm} fit is available in \code{fit}.
+  associated methods use the HC3-plus-second-order covariance. The ordinary
+  \code{lm} fit is available in \code{fit}. The returned \code{h11} contains
+  the unadjusted first-order contributions, \code{h11_hc3} contains their HC3
+  versions, and \code{score} equals \code{h11_hc3 + h12}.
 }
 \description{
 Fits an identity-link ordinary least-squares regression to MCF or AUMCF
-pseudo-values and estimates coefficient covariance using the full
-first-order Hajek projection, including the second-order contribution.
+pseudo-values and estimates coefficient covariance using HC3-adjusted
+first-order score contributions plus the second-order contribution.
 }
 \details{
-The covariance uses the empirical first-order Hajek projection
-  \code{h11 + h12} with HC0 normalization and normal Wald inference. This
-  procedure assumes completely independent censoring and the regularity
+Let \code{h} denote the OLS leverages. The covariance is constructed
+  from the subject-level contributions \code{h11_hc3 + h12}, where
+  \code{h11_hc3 = h11 / (1 - h)}. Thus, when \code{h12} is zero, the result
+  is exactly the ordinary HC3 covariance. Normal Wald inference is used.
+  This procedure assumes completely independent censoring and the regularity
   conditions required for the MCF or AUMCF functional expansion.
 }
 \examples{

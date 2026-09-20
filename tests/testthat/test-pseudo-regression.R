@@ -53,8 +53,11 @@ test_that("PseudoReg matches lm coefficients and manual corrected covariance", {
   plain <- lm(pseudo ~ A + X + A:X, data = cbind(fit$pseudo, A = w[, "A"], X = w[, "X"]))
   expect_equal(coef(fit), coef(plain), tolerance = 1e-12)
   expect_lt(max(abs(colMeans(fit$h12))), 1e-12)
-  centered <- sweep(fit$score, 2, colMeans(fit$score), "-")
-  manual <- solve(fit$Ahat) %*% (crossprod(centered) / nrow(centered)) %*% solve(fit$Ahat) / nrow(centered)
+  leverage <- hatvalues(fit$fit)
+  h11_hc3 <- fit$fit$x * as.numeric(residuals(fit$fit) / (1 - leverage))
+  expect_equal(unname(fit$h11_hc3), unname(h11_hc3), tolerance = 1e-12)
+  expect_equal(unname(fit$score), unname(h11_hc3 + fit$h12), tolerance = 1e-12)
+  manual <- solve(fit$Ahat) %*% (crossprod(fit$score) / nrow(fit$score)) %*% solve(fit$Ahat) / nrow(fit$score)
   expect_equal(vcov(fit), manual, tolerance = 1e-12)
   expect_equal(confint(fit), cbind(fit$coefficients$lower, fit$coefficients$upper), tolerance = 1e-12, ignore_attr = TRUE)
 })
@@ -80,8 +83,9 @@ test_that("intercept-only and no-censoring projections vanish", {
   fit <- PseudoReg(~ X, data, tau = 2)
   expect_lt(max(abs(fit$h12)), 1e-12)
   bread <- solve(crossprod(fit$fit$x))
-  hc0 <- bread %*% crossprod(fit$fit$x * residuals(fit$fit)) %*% bread
-  expect_equal(vcov(fit), hc0, tolerance = 1e-12)
+  h11_hc3 <- fit$fit$x * as.numeric(residuals(fit$fit) / (1 - hatvalues(fit$fit)))
+  hc3 <- bread %*% crossprod(h11_hc3) %*% bread
+  expect_equal(vcov(fit), hc3, tolerance = 1e-12)
 })
 
 test_that("empirical derivatives agree with centered finite differences", {
@@ -157,6 +161,8 @@ test_that("PseudoReg rejects unsupported model and data configurations", {
   expect_error(PseudoReg(~ offset(X), data, tau = 2), "Offsets")
   data$copy <- data$X
   expect_error(PseudoReg(~ X + copy, data, tau = 2), "rank deficient")
+  singleton <- data.frame(idx = seq_len(12), group = factor(c("rare", rep("common", 11))))
+  expect_error(PseudoReg(~ group, data, covariates = singleton, tau = 2), "HC3 is undefined")
   expect_error(PseudoReg(~ X, data, tau = 4), "observed time range")
   shifted <- data
   shifted$time <- shifted$time + 1

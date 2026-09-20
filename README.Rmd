@@ -271,9 +271,9 @@ head(psi_auc)
 
 #### Pseudo-value regression
 
-`PseudoReg` fits identity-link OLS regression to MCF or AUMCF pseudo-values and reports the second-order-corrected covariance. The underlying ordinary `lm` fit remains available in the `fit` component.
+`PseudoReg` fits identity-link OLS regression to MCF or AUMCF pseudo-values and reports an HC3 covariance with the second-order correction. The underlying ordinary `lm` fit remains available in the `fit` component.
 
-```{r}
+```{r, cache.extra = "hc3-default"}
 pseudo_fit <- MCC::PseudoReg(
   ~ arm,
   data = data,
