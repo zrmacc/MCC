@@ -1,0 +1,39 @@
+Package: MCC
+Title: Functions for Comparing Mean Cumulative Count Curves
+Version: 0.9.0
+Author: Zachary McCaw [aut, cre]
+Maintainer: Zachary McCaw <zmccaw@alumni.harvard.edu>
+Authors@R: 
+    person(given = "Zachary",
+           family = "McCaw",
+           role = c("aut", "cre"),
+           email = "zmccaw@alumni.harvard.edu",
+           comment = c(ORCID = "0000-0002-2006-9828"))
+Description: Provides functions for estimating the mean cumulative count curve, using the method of Ghosh and Lin (2000) <doi:10.1111/j.0006-341X.2000.00554.x>, and for comparing two treatment arms with respect to the difference and ratio in areas under the mean cumulative count curve.
+Depends: R (>= 3.5.0)
+License: GPL-3
+Encoding: UTF-8
+Imports:
+  dplyr,
+  ggplot2,
+  glue,
+  methods,
+  MASS,
+  Rcpp,
+  stats,
+  utils
+LinkingTo: 
+  Rcpp,
+  RcppArmadillo
+RoxygenNote: 7.3.3
+Suggests: 
+  cowplot,
+  ggsci,
+  knitr,
+  rmarkdown,
+  testthat (>= 3.0.0),
+  tidyr,
+  withr
+Config/testthat/edition: 3
+VignetteBuilder: knitr, rmarkdown
+URL: https://github.com/zrmacc/MCC/

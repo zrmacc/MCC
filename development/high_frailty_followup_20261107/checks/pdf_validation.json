@@ -1,0 +1,58 @@
+[
+  {
+    "file": "figure_1_coverage_AUMCF_tau2.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_1_coverage_AUMCF_tau2.png"
+  },
+  {
+    "file": "figure_1_coverage_AUMCF_tau3_5.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_1_coverage_AUMCF_tau3_5.png"
+  },
+  {
+    "file": "figure_1_coverage_MCF_tau2.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_1_coverage_MCF_tau2.png"
+  },
+  {
+    "file": "figure_1_coverage_MCF_tau3_5.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_1_coverage_MCF_tau3_5.png"
+  },
+  {
+    "file": "figure_2_studentization_diagnostics.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_2_studentization_diagnostics.png"
+  },
+  {
+    "file": "figure_3_tail_errors.pdf",
+    "pages": 1,
+    "width_inches": 15.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_3_tail_errors.png"
+  },
+  {
+    "file": "figure_4_constant_SD_diagnostic.pdf",
+    "pages": 1,
+    "width_inches": 11.0,
+    "height_inches": 12.0,
+    "rendered_preview": "checks/pdf_previews/figure_4_constant_SD_diagnostic.png"
+  },
+  {
+    "file": "figure_5_studentized_quantiles.pdf",
+    "pages": 1,
+    "width_inches": 13.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_5_studentized_quantiles.png"
+  }
+]

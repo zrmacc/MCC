@@ -6,6 +6,32 @@
 
 // ----------------------------------------------------------------------------
 
+// Differentiate the empirical survival product and MCF sum directly. The
+// survival derivative is updated after the recurrent increment at each time.
+// This retains all empirical jump terms without division by 1 - haz, including
+// when the final death exhausts its risk set.
+static arma::colvec MCFDerivativePath(
+    const arma::colvec& event,
+    const arma::colvec& death,
+    const arma::colvec& risk,
+    const arma::colvec& event_rate,
+    const arma::colvec& haz,
+    const arma::colvec& surv_left,
+    const arma::colvec& prop_risk
+) {
+  arma::colvec psi(event.n_elem);
+  double survival_derivative = 0.0;
+  double mcf_derivative = 0.0;
+  for (arma::uword j = 0; j < event.n_elem; ++j) {
+    const double rate_derivative = (event(j) - risk(j) * event_rate(j)) / prop_risk(j);
+    const double hazard_derivative = (death(j) - risk(j) * haz(j)) / prop_risk(j);
+    mcf_derivative += surv_left(j) * rate_derivative + event_rate(j) * survival_derivative;
+    psi(j) = mcf_derivative;
+    survival_derivative = (1.0 - haz(j)) * survival_derivative - surv_left(j) * hazard_derivative;
+  }
+  return psi;
+}
+
 // Calculate Variance of MCF
 // 
 // @param idx Unique subject index. 
@@ -45,9 +71,6 @@ arma::colvec VarMCF(
   arma::colvec surv_left = arma::shift(surv, 1); 
   surv_left(0) = 1.0;
 
-  arma::colvec mcf_left  = arma::shift(mcf, 1); 
-  mcf_left(0)  = 0.0;
-
   // Safe version of proportion at risk:
   // Summand is set to zero where proportion at risk is zero.
   arma::colvec prop_risk_safe = prop_risk;
@@ -83,7 +106,7 @@ arma::colvec VarMCF(
     const arma::colvec subj_weight = weights.elem(indices);
     
     // Find index for last time the subject was at risk.
-    const double t_last = subj_time(subj_time.n_elem - 1);
+    const double t_last = subj_time.max();
     const arma::uword j_star = time_pos[t_last];
     ind_risk.subvec(0, j_star).ones();
 
@@ -104,30 +127,14 @@ arma::colvec VarMCF(
       }
     }
     
-    // Event martingale.
-    const arma::colvec dm_event = event - ind_risk % event_rate;
-    
-    // Death martingale.
-    const arma::colvec dm_death = death - ind_risk % haz;
-
-    // Influence function.
-    const arma::colvec psi = arma::cumsum(surv_left / prop_risk_safe % dm_event) \
-      - mcf % arma::cumsum(dm_death / prop_risk_safe)                       \
-      + arma::cumsum(mcf_left % dm_death / prop_risk_safe);
+    const arma::colvec psi = MCFDerivativePath(
+      event, death, ind_risk, event_rate, haz, surv_left, prop_risk_safe);
       
       // Variance contribution.
       var += (psi % psi) / n;
   }
 
-  // Enforce monotonicity.
-  arma::colvec var_mon = var;
-  double run_max = var_mon(0);
-  for (arma::uword j = 1; j < var_mon.n_elem; ++j) {
-    if (var_mon(j) < run_max) var_mon(j) = run_max;
-    else run_max = var_mon(j);
-  }
-
-  return var_mon;
+  return var;
 }
 
 
@@ -137,7 +144,7 @@ arma::colvec VarMCF(
 //'
 //' Returns the influence function for the mean cumulative function (MCF) at
 //' the single time point tau. One row per subject. The variance of the MCF at
-//' tau is (1/n) * sum_i psi_i^2.
+//' tau is (1/n^2) * sum_i psi_i^2.
 //'
 //' @param idx Unique subject index.
 //' @param event_rate Event rate (weighted).
@@ -181,9 +188,6 @@ SEXP PsiMCF(
   arma::colvec surv_left = arma::shift(surv, 1);
   surv_left(0) = 1.0;
 
-  arma::colvec mcf_left = arma::shift(mcf, 1);
-  mcf_left(0) = 0.0;
-
   arma::colvec prop_risk_safe = prop_risk;
   prop_risk_safe.elem(arma::find(prop_risk_safe == 0.0)).fill(arma::datum::inf);
 
@@ -213,7 +217,7 @@ SEXP PsiMCF(
     const arma::colvec subj_status = status.elem(indices);
     const arma::colvec subj_weight = weights.elem(indices);
 
-    const double t_last = subj_time(subj_time.n_elem - 1);
+    const double t_last = subj_time.max();
     const arma::uword j_star = time_pos[t_last];
     ind_risk.subvec(0, j_star).ones();
 
@@ -232,15 +236,11 @@ SEXP PsiMCF(
       }
     }
 
-    const arma::colvec dm_event = event - ind_risk % event_rate;
-    const arma::colvec dm_death = death - ind_risk % haz;
-
-    const arma::colvec psi = arma::cumsum(surv_left / prop_risk_safe % dm_event)
-      - mcf % arma::cumsum(dm_death / prop_risk_safe)
-      + arma::cumsum(mcf_left % dm_death / prop_risk_safe);
+    const arma::colvec psi = MCFDerivativePath(
+      event, death, ind_risk, event_rate, haz, surv_left, prop_risk_safe);
 
     idx_out(i) = key;
-    psi_out(i) = psi(j_eff);
+    psi_out(i) = tau < unique_times(0) ? 0.0 : psi(j_eff);
   }
 
   return Rcpp::DataFrame::create(

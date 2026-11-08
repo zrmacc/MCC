@@ -19,6 +19,10 @@
 #' @param jump_weights Optional column of jump weights, controlling the size of the jump
 #'   in the cumulative count curve at times with status == 1.
 #' @return Data.frame with \code{idx}, \code{psi}, and \code{pseudo} (one row per subject).
+#' @details Each pseudo-value is the plug-in estimate plus its exact empirical
+#'   influence-function contribution, rather than an exact leave-one-out
+#'   jackknife pseudo-value. Jump weights apply to both the plug-in estimate
+#'   and its derivative for either estimand.
 #' @export
 GenPseudo <- function(
     data,
@@ -112,14 +116,12 @@ GenPseudo <- function(
 
   # Calculate parameter.
   if (type == "AUC") {
-    auc <- SingleArmAUC(data = data, tau = tau)
-    param <- auc@MargAreas$area[1]
+    surv_left <- c(1, utils::head(mcf$surv, -1L))
+    param <- sum(pmax(tau - mcf$time, 0) * surv_left * mcf$weighted_event_rate)
   } else {
-    tau_eff <- max(mcf$time[mcf$time <= tau], na.rm = TRUE)
-    if (!is.finite(tau_eff)) {
-      tau_eff <- min(mcf$time)
-    }
-    param <- mcf$mcf[mcf$time == tau_eff][1]
+    before_tau <- which(mcf$time <= tau)
+    tau_eff <- if (length(before_tau)) mcf$time[max(before_tau)] else 0
+    param <- if (length(before_tau)) mcf$mcf[max(before_tau)] else 0
   }
 
   # Construct pseudovalues.

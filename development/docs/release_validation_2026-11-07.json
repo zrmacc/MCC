@@ -1,0 +1,33 @@
+{
+  "unit_tests": {
+    "passed": 410,
+    "failed": 0,
+    "skipped": 0,
+    "warnings": 189,
+    "warning_kind": "tidyselect external-vector deprecations"
+  },
+  "R_CMD_check": {
+    "errors": 0,
+    "warnings": 3,
+    "options": [
+      "--no-manual",
+      "--no-build-vignettes"
+    ],
+    "warning_details": [
+      "Local R header uses an unsupported compiler warning group: -Wfixed-enum-extension",
+      "Vignette files present without built inst/doc outputs",
+      "Vignette outputs were not rebuilt"
+    ],
+    "tests": "OK",
+    "examples": "OK",
+    "vignette_R_code": "OK"
+  },
+  "cleanup": {
+    "removed_files": 7377,
+    "removed_bytes": 2271488278,
+    "final_table_and_figure_hashes_unchanged": 72,
+    "report_links_checked": 64,
+    "missing_report_links": 0
+  },
+  "scope": "Package corrections, regression tests, simulation scripts and final aggregate results. Unrelated manuscript files excluded."
+}

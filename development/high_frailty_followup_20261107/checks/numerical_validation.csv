@@ -1,0 +1,17 @@
+check,value,tolerance,passed
+variance contribution identity,1.60982338570648e-14,1e-09,TRUE
+replay record count,0,0,TRUE
+inherited updated estimates reproduced,0,1e-12,TRUE
+inherited updated SEs reproduced,0,1e-12,TRUE
+complete-data identity count,0,0,TRUE
+complete-data OLS coefficients,2.37877652582359e-14,1e-09,TRUE
+complete-data HC3 covariance,1.99840144432528e-15,1e-09,TRUE
+complete-data second-order term vanishes,3.46656617118664e-15,1e-08,TRUE
+direct replicate summary controls,4.33680868994202e-17,1e-12,TRUE
+coverage attempts per cell,0,0,TRUE
+total result records,0,0,TRUE
+unique dataset count,0,0,TRUE
+subject variance shares in unit interval,0,1e-12,TRUE
+post-save script-error replay rows,0,0,TRUE
+post-save replay all fields agree,0,0,TRUE
+post-save replay estimates and SEs,0,1e-12,TRUE

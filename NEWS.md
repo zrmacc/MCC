@@ -1,5 +1,8 @@
 ## Version 0.9.0
 
+* Use exact empirical derivatives for MCF and AUMCF influence functions and pseudo-values, including tied event/death times and exhausted risk sets.
+* Apply jump weights consistently to the AUMCF pseudo-value offset and allow pointwise MCF variances to decrease over time.
+* Added finite-difference regression tests and simulation studies of bias, type I error, and high-frailty coverage as sample size increases.
 * Added `PseudoReg` for identity-link MCF and AUMCF pseudo-value regression with HC3 and second-order-corrected covariance estimation.
 * Added `CompareMvAUCs` for multivariate AUC contrasts with asymptotic and bootstrap inference.
 * Added multivariate augmentation and process-specific eligibility weighting in influence functions.

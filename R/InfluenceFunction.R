@@ -17,6 +17,10 @@
 #' @param jump_weights Optional numeric vector of jump weights (one per row of
 #'   \code{data}).
 #' @return Data.frame with columns \code{idx}, \code{psi} (one row per subject).
+#' @details Contributions are exact directional derivatives of the empirical
+#'   MCF or AUMCF functional in centered subject directions. They retain the
+#'   empirical survival-product jump terms and count recurrent events before
+#'   the survival decrement at a shared recurrent-event and death time.
 #' @export
 InfluenceFunction <- function(
     data,

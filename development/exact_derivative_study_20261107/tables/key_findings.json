@@ -1,0 +1,16 @@
+{
+  "null_range": [0.03, 0.07],
+  "primary_null_range": [0.03, 0.07],
+  "null_outside_wilson": 6,
+  "null_cells": 80,
+  "primary_null_outside_wilson": 5,
+  "primary_null_cells": 64,
+  "max_null_pair_abs": 0.002,
+  "paired_coverage_change_range": [-0.0042, 0.006],
+  "regression_coverage_range": [0.888, 0.9739],
+  "max_abs_standardized_bias": 0.1386,
+  "max_unweighted_marginal_change": 0,
+  "inference_failed_coefficient_rows": 329,
+  "weighted_intercept_baseline_standardized_bias": [-9.2928, -1.5653],
+  "weighted_intercept_updated_standardized_bias": [-0.0575, 0.0309]
+}

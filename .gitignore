@@ -32,3 +32,17 @@ src/symbols.rds
 
 # Test output
 **/Rplots.pdf
+
+# Simulation observations and intermediate computations (retain final summaries)
+development/**/data/
+development/**/results/
+development/**/libraries/
+development/**/logs/
+development/**/checks/pdf_previews/
+development/**/checks/font_cache/
+development/**/checks/post_save_replay/
+development/**/tables/*replicate*
+development/**/tables/analysis_diagnostics.csv.gz
+development/**/inputs/inherited_results.rds
+development/**/snapshots/**/*.o
+development/**/snapshots/**/*.so

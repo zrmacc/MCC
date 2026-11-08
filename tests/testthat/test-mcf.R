@@ -124,6 +124,25 @@ test_that("Test MCF calculation.", {
   expect_equal(observed$mcf, c(1/4, 1/4, 1/4, 1/4 + 1/2 * 1/2))
 })
 
+test_that("CalcMCF evaluates tied recurrent events before the death decrement.", {
+  data <- data.frame(
+    idx = c(1, 1, 2),
+    time = c(1, 1, 2),
+    status = c(1, 2, 0)
+  )
+
+  observed <- CalcMCF(
+    idx = data$idx,
+    status = data$status,
+    time = data$time,
+    calc_var = FALSE
+  )
+
+  expect_equal(observed$nar, c(2, 1))
+  expect_equal(observed$surv, c(1 / 2, 1 / 2))
+  expect_equal(observed$mcf, c(1 / 2, 1 / 2))
+})
+
 # -----------------------------------------------------------------------------
 
 test_that("CalcMCF with calc_var = TRUE returns se_mcf and var_mcf.", {
@@ -256,7 +275,7 @@ test_that("InfluenceFunction type MCF returns idx, psi at tau (one row per subje
   expect_equal(nrow(out), length(unique(data$idx)))
 })
 
-test_that("InfluenceFunction type MCF variance at tau; var_mcf is monotonicity-adjusted.", {
+test_that("InfluenceFunction type MCF variance at tau matches var_mcf.", {
   data <- data.frame(
     time = c(1, 2, 3, 4),
     status = c(1, 1, 0, 1),
@@ -273,7 +292,7 @@ test_that("InfluenceFunction type MCF variance at tau; var_mcf is monotonicity-a
   var_from_psi <- mean(psi_df$psi^2)
   tau_eff <- max(mcf$time[mcf$time <= 4])
   var_mcf_at_tau <- mcf$var_mcf[mcf$time == tau_eff][1]
-  expect_true(var_from_psi <= var_mcf_at_tau + 1e-10)
+  expect_equal(var_from_psi, var_mcf_at_tau, tolerance = 1e-12)
   psi_first <- InfluenceFunction(data, tau = mcf$time[1], type = "MCF", mcf = mcf)
   expect_equal(mean(psi_first$psi^2), mcf$var_mcf[1])
 })
@@ -292,5 +311,4 @@ test_that("InfluenceFunction type MCF with mcf = NULL matches precomputed mcf.",
   expect_equal(out_null$idx, out_mcf$idx)
   expect_equal(out_null$psi, out_mcf$psi)
 })
-
 

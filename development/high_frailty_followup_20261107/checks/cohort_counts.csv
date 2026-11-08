@@ -1,0 +1,4 @@
+stage,cohort,datasets,subjects
+censored,fresh,7000,8600000
+censored,inherited,3000,600000
+complete,fresh,10000,9200000

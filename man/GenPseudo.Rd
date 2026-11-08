@@ -44,3 +44,9 @@ Data.frame with \code{idx}, \code{psi}, and \code{pseudo} (one row per subject).
 \description{
 Generate Pseudovalues
 }
+\details{
+Each pseudo-value is the plug-in estimate plus its exact empirical
+  influence-function contribution, rather than an exact leave-one-out
+  jackknife pseudo-value. Jump weights apply to both the plug-in estimate
+  and its derivative for either estimand.
+}

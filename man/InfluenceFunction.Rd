@@ -35,3 +35,9 @@ time \code{tau}. One row per subject. The choice of \code{type} determines
 whether the influence is for the mean cumulative function (MCF) at \code{tau}
 or for the area under the MCF up to \code{tau} (AUC).
 }
+\details{
+Contributions are exact directional derivatives of the empirical
+  MCF or AUMCF functional in centered subject directions. They retain the
+  empirical survival-product jump terms and count recurrent events before
+  the survival decrement at a shared recurrent-event and death time.
+}

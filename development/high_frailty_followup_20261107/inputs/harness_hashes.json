@@ -1,0 +1,9 @@
+{
+  "scripts/analyze.R": "7ccb4005c470c3c6d44f1d1ffb3141d09be4f3c5d51379445db427832b0c7d9a",
+  "scripts/summarize.R": "a0f2adaff8d29c3bd66552bc30ec4cbf356edd85ee4e29682e712f992083df71",
+  "scripts/configure.R": "2f60c2713ee0ec230ae2839ce16483fc43a96212ca1fd3dcb067cb1c8e7d27f8",
+  "scripts/common.R": "6a54b57e2075ea14c712cd2e694ad7fe4fdb8bb8f657d3998904b4b09ead4427",
+  "scripts/generate.R": "7402a93078ea3de2edd253e1461a5b4b5b7e2eb7fe8b494eba236d1a24680693",
+  "scripts/run.py": "99cf77f300e1560a8d6b7c4eb3de5caa91e801fb1eec2fcc1cd3c70605ca53c8",
+  "protocol.md": "685c185c51bce08daa3e4e118b1bf40048e62b56bce458a7a27bbdf14ae7e25c"
+}

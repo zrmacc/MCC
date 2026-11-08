@@ -23,6 +23,10 @@
 #'    \item `mcf`, mean cumulative function. 
 #'    \item `se_mcf`, standard error of the MCF.
 #' }
+#' @details With \code{calc_var = TRUE}, \code{var_mcf} is the mean squared
+#'   exact empirical influence-function contribution at each time, and
+#'   \code{se_mcf = sqrt(var_mcf / n)}, where \code{n} is the number of subjects.
+#'   These pointwise variances are allowed to decrease over time.
 #' @export
 CalcMCF <- function(
   idx,

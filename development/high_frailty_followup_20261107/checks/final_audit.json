@@ -1,0 +1,32 @@
+{
+  "local_report_links": 25,
+  "missing_local_links": [],
+  "complete": true,
+  "all_numerical_checks_passed": true,
+  "nonzero_process_exits": 4,
+  "post_save_error_batches_verified": true,
+  "original_study_unchanged": true,
+  "runner_finished": true,
+  "final_source_sha256": {
+    "scripts/analyze.R": "8307e58c6d4cbc39cf3c824be63d51a7ce34b267b7848611f97e5acdf94b5e8e",
+    "scripts/artifact_manifest.py": "aaebadd20b3537c3d42b76e4e18233074039fd9058da7c83ebdbac9abe264c5f",
+    "scripts/audit_generation.R": "41d36c73aab0cda04f9be24936e5398ab8af73f2d0b075d1742dda77d188eb0c",
+    "scripts/common.R": "6a54b57e2075ea14c712cd2e694ad7fe4fdb8bb8f657d3998904b4b09ead4427",
+    "scripts/configure.R": "2f60c2713ee0ec230ae2839ce16483fc43a96212ca1fd3dcb067cb1c8e7d27f8",
+    "scripts/context.R": "0be5dcdda6b3bafb15b549d98c0421b73b6e7fb4aeb9e169d41abf85ce7c13d2",
+    "scripts/figures.R": "1587a8d70ebd76a57dad9056b00b3b8c31ef92fdb6bfccc94d0d720bdf1a07e0",
+    "scripts/final_audit.py": "c5ea1dfdf26710b39f3d4dfe396c08c44bdfdb88e46075bcceaf673b9bd0d836",
+    "scripts/finalize.py": "6f0f9434bb67bf39afa9c1a9a19654c11004026530089c76cf80467788d76de8",
+    "scripts/generate.R": "de276fbcfd7ae3b10214ea887d80b3700319b27db25439dc92a2bb3838ed6e5d",
+    "scripts/pdf_atlas.py": "a4ec8c1907733d3e8eb94a44ea534ba8eb8541f9a5ee36ff4edd99edbeac557f",
+    "scripts/report.py": "d2ae764aec50011be1d420e3c282932ed08c3cd5eb3eacfb5afbdd65b6435bd9",
+    "scripts/run.py": "99cf77f300e1560a8d6b7c4eb3de5caa91e801fb1eec2fcc1cd3c70605ca53c8",
+    "scripts/summarize.R": "e748fe01ebabea126af132d4d9900d5e5a7efe7f4fb2363d51a2d8aa1db6202a",
+    "scripts/validate.R": "45581f0f3b36d0503cf3a8bbd16b4eda718135cc8c8792ab73ab5cf4f61a98f5",
+    "scripts/verify_parent.py": "0b60001d036e21cd421a748f0ff703af84b72f01c84258ed8db177588dcff167",
+    "scripts/verify_post_save_errors.py": "626bd967a71e4fcf00b2c0c41b551ba66d0accb3798a83a84b649296b2988c09",
+    "scripts/verify_post_save_results.R": "81d6a5053b23083a278263052a024c57892a2d8e05822627650ac7e460177996"
+  },
+  "protocol_sha256": "685c185c51bce08daa3e4e118b1bf40048e62b56bce458a7a27bbdf14ae7e25c",
+  "passed": true
+}

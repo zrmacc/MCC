@@ -1,0 +1,100 @@
+[
+  {
+    "file": "figure_1a_bias_MCF.pdf",
+    "pages": 1,
+    "width_inches": 13.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_1a_bias_MCF.png"
+  },
+  {
+    "file": "figure_1b_bias_AUMCF.pdf",
+    "pages": 1,
+    "width_inches": 13.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_1b_bias_AUMCF.png"
+  },
+  {
+    "file": "figure_2a_coverage_MCF.pdf",
+    "pages": 1,
+    "width_inches": 15.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_2a_coverage_MCF.png"
+  },
+  {
+    "file": "figure_2b_coverage_AUMCF.pdf",
+    "pages": 1,
+    "width_inches": 15.0,
+    "height_inches": 8.0,
+    "rendered_preview": "checks/pdf_previews/figure_2b_coverage_AUMCF.png"
+  },
+  {
+    "file": "figure_3a_type_I_error_MCF.pdf",
+    "pages": 1,
+    "width_inches": 11.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_3a_type_I_error_MCF.png"
+  },
+  {
+    "file": "figure_3b_type_I_error_AUMCF.pdf",
+    "pages": 1,
+    "width_inches": 11.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_3b_type_I_error_AUMCF.png"
+  },
+  {
+    "file": "figure_4a_SE_calibration_MCF.pdf",
+    "pages": 1,
+    "width_inches": 16.0,
+    "height_inches": 7.0,
+    "rendered_preview": "checks/pdf_previews/figure_4a_SE_calibration_MCF.png"
+  },
+  {
+    "file": "figure_4b_SE_calibration_AUMCF.pdf",
+    "pages": 1,
+    "width_inches": 16.0,
+    "height_inches": 7.0,
+    "rendered_preview": "checks/pdf_previews/figure_4b_SE_calibration_AUMCF.png"
+  },
+  {
+    "file": "figure_5_weighted_AUMCF_N0_N100.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_5_weighted_AUMCF_N0_N100.png"
+  },
+  {
+    "file": "figure_5_weighted_AUMCF_N0_N300.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_5_weighted_AUMCF_N0_N300.png"
+  },
+  {
+    "file": "figure_5_weighted_AUMCF_N1_N100.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_5_weighted_AUMCF_N1_N100.png"
+  },
+  {
+    "file": "figure_5_weighted_AUMCF_N1_N300.pdf",
+    "pages": 1,
+    "width_inches": 14.0,
+    "height_inches": 7.5,
+    "rendered_preview": "checks/pdf_previews/figure_5_weighted_AUMCF_N1_N300.png"
+  },
+  {
+    "file": "figure_6_decreasing_variance_control.pdf",
+    "pages": 1,
+    "width_inches": 11.0,
+    "height_inches": 6.5,
+    "rendered_preview": "checks/pdf_previews/figure_6_decreasing_variance_control.png"
+  },
+  {
+    "file": "figure_7_high_frailty_studentization.pdf",
+    "pages": 1,
+    "width_inches": 10.0,
+    "height_inches": 7.0,
+    "rendered_preview": "checks/pdf_previews/figure_7_high_frailty_studentization.png"
+  }
+]

@@ -1,0 +1,9 @@
+file,pdf,title,caption,width_inches,height_inches
+figure_1_coverage_AUMCF_tau2.png,figure_1_coverage_AUMCF_tau2.pdf,AUMCF coverage at horizon 2,"",14,8
+figure_1_coverage_AUMCF_tau3_5.png,figure_1_coverage_AUMCF_tau3_5.pdf,AUMCF coverage at horizon 3.5,"",14,8
+figure_1_coverage_MCF_tau2.png,figure_1_coverage_MCF_tau2.pdf,MCF coverage at horizon 2,"",14,8
+figure_1_coverage_MCF_tau3_5.png,figure_1_coverage_MCF_tau3_5.pdf,MCF coverage at horizon 3.5,"",14,8
+figure_2_studentization_diagnostics.png,figure_2_studentization_diagnostics.pdf,"SE variability, dependence, and variance concentration","",14,8
+figure_3_tail_errors.png,figure_3_tail_errors.pdf,Lower and upper Wald tail errors,"",15,8
+figure_4_constant_SD_diagnostic.png,figure_4_constant_SD_diagnostic.pdf,Wald and empirical-SD diagnostic coverage,"",11,12
+figure_5_studentized_quantiles.png,figure_5_studentized_quantiles.pdf,B3 studentized-error quantile comparison,"",13,8

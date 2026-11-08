@@ -1,0 +1,14 @@
+{
+  "result_files": 1500,
+  "expected_result_files": 1500,
+  "new_dataset_batches": 820,
+  "expected_new_dataset_batches": 820,
+  "distinct_datasets": 20000,
+  "expected_distinct_datasets": 20000,
+  "records": 600000,
+  "expected_records": 600000,
+  "inference_failures": 0,
+  "point_failures": 0,
+  "summary_cells": 600,
+  "completed_utc": "2026-11-08 06:40:01"
+}

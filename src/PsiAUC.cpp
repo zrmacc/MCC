@@ -62,15 +62,20 @@ SEXP PsiAUC(
   arma::colvec w = tau - grid_time;
   w = arma::clamp(w, 0.0, arma::datum::inf);
 
-  // nu_k = sum_{m} w_m surv_left_m r_m  -  cumsum_k(w surv_left r)
-  arma::colvec nu = arma::sum(w % surv_left % event_rate) - \
-    arma::cumsum(w % surv_left % event_rate);
-
   // a_k = w_k * surv_left_k / prop_risk_k
   arma::colvec a = (w % surv_left) / prop_risk_safe;
 
-  // b_k = nu_k / prop_risk_k
-  arma::colvec b = nu / prop_risk_safe;
+  // Backward derivative of the survival product. At k, future is the
+  // remaining weighted event sum per unit survival AFTER the death jump.
+  // Thus b equals the strict-future increment divided by y_k(1 - haz_k)
+  // whenever haz_k < 1, but stays well-defined at an exhausted risk set.
+  arma::colvec b(grid_time.n_elem);
+  double future = 0.0;
+  for (arma::uword k = grid_time.n_elem; k > 0; ) {
+    --k;
+    b(k) = surv_left(k) * future / prop_risk_safe(k);
+    future = w(k) * event_rate(k) + (1.0 - haz(k)) * future;
+  }
 
   // Prefix sums:
   // pref_a[k] = sum_{m<=k} a_m * rate_m.
@@ -103,7 +108,7 @@ SEXP PsiAUC(
     const arma::colvec subj_weight = weights.elem(indices);
 
     // Find the index of the subjects last observation time.
-    double t_last = subj_time(subj_time.n_elem - 1);
+    double t_last = subj_time.max();
     arma::uword j_star = time_pos[t_last];
 
     // Sum contributions at the subject's event rows: sum a[k] * weight_k.

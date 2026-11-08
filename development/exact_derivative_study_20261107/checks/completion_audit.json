@@ -1,0 +1,19 @@
+{
+  "analysis_files": 480,
+  "expected_files": 480,
+  "generated_files": 240,
+  "expected_generated_files": 240,
+  "distinct_datasets": 12000,
+  "expected_datasets": 12000,
+  "coefficient_and_marginal_rows": 800000,
+  "expected_rows": 800000,
+  "regression_fits_by_version": [
+    80000,
+    80000
+  ],
+  "point_failures": 0,
+  "inference_failures": 658,
+  "maximum_target_refinement": 2.1538e-14,
+  "summed_analysis_seconds": 7235.6222,
+  "finished_utc": "2026-11-08 03:54:12"
+}

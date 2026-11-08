@@ -35,3 +35,9 @@ Data.frame with these columns:
 Tabulates the mean cumulative function. See equation 2.1 of 
  <doi:10.1111/j.0006-341X.2000.00554.x>.
 }
+\details{
+With \code{calc_var = TRUE}, \code{var_mcf} is the mean squared
+  exact empirical influence-function contribution at each time, and
+  \code{se_mcf = sqrt(var_mcf / n)}, where \code{n} is the number of subjects.
+  These pointwise variances are allowed to decrease over time.
+}
