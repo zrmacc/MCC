@@ -1,5 +1,0 @@
-implementation,operation,kind,category,message,count
-baseline,PseudoReg,error,analysis,tau must be a positive finite scalar within the observed time range.,82
-updated,PseudoReg,error,analysis,tau must be a positive finite scalar within the observed time range.,82
-baseline,Wald inference,undefined_inference,zero_or_nonfinite_SE,Undefined Wald inference for coefficient Z: zero or nonfinite estimated SE,1
-updated,Wald inference,undefined_inference,zero_or_nonfinite_SE,Undefined Wald inference for coefficient Z: zero or nonfinite estimated SE,1
