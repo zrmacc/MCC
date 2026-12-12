@@ -26,6 +26,10 @@ CalcAugAUC <- function(
   alpha = 0.05, 
   return_areas = FALSE
 ) {
+  .CalcAugAUC(data, tau, alpha, return_areas)
+}
+
+.CalcAugAUC <- function(data, tau, alpha, return_areas = FALSE, estimates_only = FALSE) {
   
   # Summarize to per-subject covariate data.
   arm <- idx <- NULL
@@ -56,6 +60,8 @@ CalcAugAUC <- function(
   omega <- MASS::ginv(sigma) %*% gamma
   correction <- as.numeric(crossprod(omega, imbalance))
   delta <- a1$area - a0$area - correction
+  if (estimates_only) return(delta)
+
   var_delta <- a1$var_area / a1$n + 
     a0$var_area / a0$n - 
     as.numeric(crossprod(omega, gamma))
@@ -127,14 +133,9 @@ AugAUC <- function(
   calc_var = TRUE
 ) { 
   
-  # Fit MCF.
-  mcf <- CalcMCF(
-    idx = data$idx,
-    status = data$status,
-    time = data$time,
-    jump_weights = data$jump_weights,
-    calc_var = calc_var
-  )
+  fit <- .FitMCF(data$idx, data$status, data$time, tau, data$jump_weights,
+                 calc_var = calc_var)
+  mcf <- fit$mcf
   
   # Find Area.
   area <- AUC(
@@ -143,9 +144,7 @@ AugAUC <- function(
     tau = tau
   )
   
-  # Calculate influence contributions.
-  psi <- VarAUC(data, tau, mcf = mcf, return_psi = TRUE,
-                jump_weights = data$jump_weights)
+  psi <- fit$psi
   
   # Find variance of area.
   var_area <- mean(psi$psi^2)

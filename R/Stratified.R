@@ -11,6 +11,7 @@
 #' @param tau Truncation time.
 #' @param alpha Type I error.
 #' @param return_areas Return the AUCs?
+#' @param calc_var Calculate sampling variances of the areas?
 #' @return If `return_areas`, list containing:
 #' \itemize{
 #'   \item 'avg_mcf', average MCF across strata.
@@ -24,7 +25,8 @@ CalcStratAUC <- function(
   data,
   tau,
   alpha = 0.05,
-  return_areas = FALSE
+  return_areas = FALSE,
+  calc_var = TRUE
 ) {
   
   # Stratum sizes.
@@ -39,7 +41,7 @@ CalcStratAUC <- function(
   stratum_areas <- data %>%
     dplyr::group_by(arm, strata) %>%
     dplyr::reframe(
-      StratumAUC(idx, status, time, tau, jump_weights)
+      StratumAUC(idx, status, time, tau, jump_weights, calc_var, return_areas)
     ) %>% 
     dplyr::inner_join(
       stratum_sizes[, c("strata", "strat_weight")], 
@@ -52,7 +54,8 @@ CalcStratAUC <- function(
   marg_areas <- stratum_areas %>%
     dplyr::group_by(arm) %>%
     dplyr::reframe(
-      MargAUC(areas = area, n = n, ses = se_area, weights = strat_weight),
+      MargAUC(areas = area, n = n, ses = if (calc_var) se_area else NULL,
+              weights = strat_weight),
     ) %>%
     as.data.frame()
   marg_areas$tau <- tau
@@ -63,16 +66,19 @@ CalcStratAUC <- function(
   # Output
   if (return_areas) {
     
-    if (nrow(marg_areas) == 2 || length(unique(data$strata)) > 1L) {
-      avg_mcf <- CalcMargMCF(data)
+    if (nrow(stratum_areas) > 1L) {
+      arm_curves <- lapply(intersect(c(1, 0), marg_areas$arm), function(a) {
+        rows <- stratum_areas$arm == a
+        weights <- stratum_areas$strat_weight[rows]
+        curve <- AvgMCF(stratum_areas$mcf[rows], weights / sum(weights))
+        curve$arm <- a
+        curve
+      })
+      avg_mcf <- do.call(rbind, arm_curves)
     } else {
-      avg_mcf <- CalcMCF(
-        idx = data$idx,
-        status = data$status,
-        time = data$time,
-        jump_weights = data$jump_weights
-      )
+      avg_mcf <- stratum_areas$mcf[[1L]]
     }
+    stratum_areas$mcf <- NULL
     
     # Outputs.
     out <- list(
@@ -101,6 +107,7 @@ CalcStratAUC <- function(
 #' @param jump_weights Optional column of jump weights, controlling the size of the jump
 #'   in the cumulative count curve at times with status == 1.
 #' @param calc_var Calculate analytical variance? 
+#' @param return_curve Return the fitted curve with its pointwise variances?
 #' @return Data.frame containing:
 #' \itemize{
 #'   \item Truncation time 'tau' and estimated 'area'.
@@ -113,17 +120,18 @@ StratumAUC <- function(
     time,
     tau, 
     jump_weights,
-    calc_var = TRUE
+    calc_var = TRUE,
+    return_curve = FALSE
 ) { 
   
   # Fit MCF.
-  mcf <- CalcMCF(
-    idx = idx,
-    status = status,
-    time = time,
-    jump_weights = jump_weights,
-    calc_var = calc_var
-  )
+  if (calc_var) {
+    fit <- .FitMCF(idx, status, time, tau, jump_weights, calc_var = return_curve)
+    mcf <- fit$mcf
+  } else {
+    mcf <- CalcMCF(idx, status, time, calc_var = return_curve,
+                   jump_weights = jump_weights)
+  }
   
   # Find AUC.
   area <- AUC(
@@ -133,7 +141,7 @@ StratumAUC <- function(
   )
   
   # Output.
-  n <- length(unique(idx))
+  n <- mcf$nar[1L]
   out <- data.frame(
     n = n,
     tau = tau,
@@ -142,11 +150,10 @@ StratumAUC <- function(
   
   if (calc_var) {
     
-    # Find variance of area.
-    df <- data.frame(idx = idx, status = status, time = time)
-    out$var_area <- VarAUC(df, tau, mcf = mcf, jump_weights = jump_weights)
+    out$var_area <- mean(fit$psi$psi^2)
     out$se_area <- sqrt(out$var_area / n)
   }
+  if (return_curve) out$mcf <- list(mcf)
   
   return(out)
 }

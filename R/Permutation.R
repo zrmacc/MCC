@@ -54,7 +54,7 @@ CalcP <- function(draws, observed) {
 #' @return Data frame of permuted differences and ratios.
 PermSimStrat <- function(data, tau, alpha = 0.05, reps = 2000) {
   draws <- vapply(seq_len(reps), function(i) {
-    CalcStratAUC(PermData(data), tau = tau, alpha = alpha)$observed
+    CalcStratAUC(PermData(data), tau = tau, alpha = alpha, calc_var = FALSE)$observed
   }, numeric(2L))
   data.frame(perm_diff = draws[1L, ], perm_ratio = draws[2L, ])
 }
@@ -65,7 +65,7 @@ PermSimStrat <- function(data, tau, alpha = 0.05, reps = 2000) {
 #' @return Data frame of permuted adjusted differences.
 PermSimAug <- function(data, tau, alpha = 0.05, reps = 2000) {
   draws <- vapply(seq_len(reps), function(i) {
-    CalcAugAUC(PermData(data), tau = tau, alpha = alpha)$observed
+    .CalcAugAUC(PermData(data), tau = tau, alpha = alpha, estimates_only = TRUE)
   }, numeric(1L))
   data.frame(perm_diff = draws)
 }

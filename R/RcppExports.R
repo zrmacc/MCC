@@ -35,28 +35,6 @@ SimMvDataCpp <- function(censoring_rate, death_rate, idx, event_rates, tau) {
     .Call(`_MCC_SimMvDataCpp`, censoring_rate, death_rate, idx, event_rates, tau)
 }
 
-#' Calculate MCF Influence Function Contributions at Truncation Time
-#'
-#' Returns the influence function for the mean cumulative function (MCF) at
-#' the single time point tau. One row per subject. The variance of the MCF at
-#' tau is (1/n) * sum_i psi_i^2.
-#'
-#' @param idx Unique subject index.
-#' @param event_rate Event rate (weighted).
-#' @param haz Hazard (of death).
-#' @param mcf Mean cumulative function.
-#' @param prop_risk Proportion at risk.
-#' @param status Status indicators.
-#' @param surv Survival.
-#' @param time Observation times.
-#' @param weights Jump weights.
-#' @param tau Truncation time; influence at largest grid time <= tau.
-#' @return Data.frame with columns idx, psi (one row per subject).
-#' @noRd
-PsiMCF <- function(idx, event_rate, haz, mcf, prop_risk, status, surv, time, weights, tau) {
-    .Call(`_MCC_PsiMCF`, idx, event_rate, haz, mcf, prop_risk, status, surv, time, weights, tau)
-}
-
 #' Calculate Mean Cumulative Function
 #' 
 #' Tabulates the mean cumulative function. See equation 2.1 of 
@@ -84,6 +62,10 @@ CalcMCFCpp <- function(idx, status, time, weights, calc_var = TRUE) {
     .Call(`_MCC_CalcMCFCpp`, idx, status, time, weights, calc_var)
 }
 
+FitMCFCpp <- function(idx, status, time, weights, tau, pointwise, calc_var) {
+    .Call(`_MCC_FitMCFCpp`, idx, status, time, weights, tau, pointwise, calc_var)
+}
+
 H12MCFCpp <- function(idx, status, time, weights, design, grid_time, nar, death, event_weighted, surv, tau, integrate) {
     .Call(`_MCC_H12MCFCpp`, idx, status, time, weights, design, grid_time, nar, death, event_weighted, surv, tau, integrate)
 }
@@ -104,5 +86,9 @@ H12MCFCpp <- function(idx, status, time, weights, design, grid_time, nar, death,
 #' @noRd 
 PsiAUC <- function(event_rate, grid_time, idx, haz, nar, status, surv, tau, time, weights) {
     .Call(`_MCC_PsiAUC`, event_rate, grid_time, idx, haz, nar, status, surv, tau, time, weights)
+}
+
+PsiMCF <- function(idx, event_rate, haz, mcf, prop_risk, status, surv, time, weights, tau) {
+    .Call(`_MCC_PsiMCF`, idx, event_rate, haz, mcf, prop_risk, status, surv, time, weights, tau)
 }
 

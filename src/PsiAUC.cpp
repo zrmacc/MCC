@@ -1,12 +1,61 @@
 // [[Rcpp::depends(RcppArmadillo)]]
-#include <RcppArmadillo.h>
-#include <unordered_map>
-#include "SubjectRiskEnd.h"
+#include "MCFHistory.h"
 #include "SurvivalLeft.h"
 
-// For debugging: Rcpp::Rcout << << std::endl; 
+Rcpp::DataFrame ScalarMCFInfluence(
+    const MCFHistory& history, const arma::vec& status, const arma::vec& weights,
+    const arma::vec& event_rate, const arma::vec& hazard, const arma::vec& survival,
+    const arma::vec& prop_risk, double tau, bool pointwise
+) {
+  const arma::uword m = history.times.n_elem;
+  if (event_rate.n_elem != m || hazard.n_elem != m || survival.n_elem != m ||
+      prop_risk.n_elem != m) {
+    Rcpp::stop("Curve columns must match the length of the time grid.");
+  }
+  const arma::vec left_survival = SurvivalLeft(survival);
+  arma::vec safe_risk = prop_risk;
+  safe_risk.elem(arma::find(safe_risk == 0.0)).fill(arma::datum::inf);
 
-// ----------------------------------------------------------------------------
+  // An MCF value includes whole jumps up to tau. An area weights each
+  // jump by the time it contributes to the integral through tau.
+  arma::vec jump_multiplier;
+  if (pointwise) {
+    jump_multiplier = arma::conv_to<arma::vec>::from(history.times <= tau);
+  } else {
+    jump_multiplier = arma::clamp(tau - history.times, 0.0, arma::datum::inf);
+  }
+  const arma::vec a = (jump_multiplier % left_survival) / safe_risk;
+
+  // A death affects only later recurrent jumps. Propagate the remaining
+  // weighted event sum backward without dividing by 1 minus the hazard.
+  arma::vec b(m);
+  double remaining = 0.0;
+  for (arma::uword j = m; j > 0; ) {
+    --j;
+    b(j) = left_survival(j) * remaining / safe_risk(j);
+    remaining = jump_multiplier(j) * event_rate(j) + (1.0 - hazard(j)) * remaining;
+  }
+  const arma::vec event_prefix = arma::cumsum(a % event_rate);
+  const arma::vec death_prefix = arma::cumsum(b % hazard);
+
+  arma::vec influence(history.subjects.n_elem, arma::fill::zeros);
+  for (arma::uword row = 0; row < status.n_elem; ++row) {
+    if (status(row) == 1.0) {
+      influence(history.subject_at_row(row)) += a(history.time_at_row(row)) * weights(row);
+    }
+  }
+  for (arma::uword i = 0; i < history.subjects.n_elem; ++i) {
+    const arma::uword last = history.last_at_risk(i);
+    const arma::uword death = history.death_at(i);
+    influence(i) -= event_prefix(last);
+    if (death < m) influence(i) -= b(death);
+    influence(i) += death_prefix(last);
+  }
+  return Rcpp::DataFrame::create(
+    Rcpp::Named("idx") = history.subjects,
+    Rcpp::Named("psi") = influence
+  );
+}
 
 //' Calculate AUC Influence Function Contributions 
 //'
@@ -24,123 +73,28 @@
 //' @noRd 
 // [[Rcpp::export]]
 SEXP PsiAUC(
-    const arma::colvec event_rate,
-    const arma::colvec grid_time,
-    const arma::colvec idx,
-    const arma::colvec haz,
-    const arma::colvec nar,
-    const arma::colvec status,
-    const arma::colvec surv,
-    const double tau,
-    const arma::colvec time,
+    const arma::colvec event_rate, const arma::colvec grid_time, const arma::colvec idx,
+    const arma::colvec haz, const arma::colvec nar, const arma::colvec status,
+    const arma::colvec surv, const double tau, const arma::colvec time,
     const arma::colvec weights
-){
-
-  // Unique times.
-  const arma::colvec unique_times = arma::unique(time);
-
-  // Confirm that all unique values of time are present in grid_time.
-  if (unique_times.n_elem != grid_time.n_elem || !arma::all(unique_times == grid_time)) {
+) {
+  const MCFHistory history(idx, status, time, weights);
+  if (history.times.n_elem != grid_time.n_elem || !arma::all(history.times == grid_time)) {
     Rcpp::stop("Unique times do not match grid times.");
   }
+  return ScalarMCFInfluence(history, status, weights, event_rate, haz, surv,
+                           nar / nar(0), tau, false);
+}
 
-  // Subjects.
-  const arma::colvec unique_idx = arma::unique(idx);
-  const int n = unique_idx.size();
-
-  // Left continuous survival function.
-  const arma::colvec surv_left = SurvivalLeft(surv);
-
-  // Proportion at risk.
-  const arma::colvec prop_risk = nar / nar(0);
-
-  // Safe version of proportion at risk:
-  // Summand is set to zero where proportion at risk is zero.
-  arma::colvec prop_risk_safe = prop_risk;
-  prop_risk_safe.elem(arma::find(prop_risk_safe == 0.0)).fill(arma::datum::inf);
-
-  // Clamp temporal difference at zero.
-  arma::colvec w = tau - grid_time;
-  w = arma::clamp(w, 0.0, arma::datum::inf);
-
-  // a_k = w_k * surv_left_k / prop_risk_k
-  arma::colvec a = (w % surv_left) / prop_risk_safe;
-
-  // Backward derivative of the survival product. At k, future is the
-  // remaining weighted event sum per unit survival AFTER the death jump.
-  // Thus b equals the strict-future increment divided by y_k(1 - haz_k)
-  // whenever haz_k < 1, but stays well-defined at an exhausted risk set.
-  arma::colvec b(grid_time.n_elem);
-  double future = 0.0;
-  for (arma::uword k = grid_time.n_elem; k > 0; ) {
-    --k;
-    b(k) = surv_left(k) * future / prop_risk_safe(k);
-    future = w(k) * event_rate(k) + (1.0 - haz(k)) * future;
-  }
-
-  // Prefix sums:
-  // pref_a[k] = sum_{m<=k} a_m * rate_m.
-  arma::colvec pref_a = arma::cumsum(a % event_rate);
-  // pref_b[k] = sum_{m<=k} b_m * haz_m.
-  arma::colvec pref_b = arma::cumsum(b % haz);
-
-  // Time -> index map.
-  const int n_times = grid_time.size();
-  std::unordered_map<double, arma::uword> time_pos;
-  time_pos.reserve(n_times);
-  for (arma::uword j = 0; j < n_times; ++j) {
-    time_pos.emplace(grid_time(j), j);
-  }
-
-  // Allocate output structures. 
-  arma::colvec id = arma::zeros(n);
-  arma::colvec influence = arma::zeros(n);
-
-  // Loop over subjects.
-  for (int i = 0; i < n; ++i) {
-
-    // Current subject.
-    const double key = unique_idx(i);
-    const arma::uvec indices = arma::find(idx == key);
-
-    // Subject data.
-    const arma::colvec subj_time = time.elem(indices);
-    const arma::colvec subj_status = status.elem(indices);
-    const arma::colvec subj_weight = weights.elem(indices);
-
-    const double t_last = SubjectRiskEnd(subj_time, subj_status, grid_time(n_times - 1));
-    const arma::uword j_star = time_pos[t_last];
-
-    // Sum contributions at the subject's event rows: sum a[k] * weight_k.
-    double sum_events = 0.0;
-    for (arma::uword r = 0; r < subj_status.n_elem; ++r) {
-      if (subj_status(r) == 1.0) {
-        arma::uword k = time_pos[subj_time(r)];
-        sum_events += a(k) * subj_weight(r);
-      }
-    }
-
-    // Death jump term: - b[k_death] if the subject dies; 0 otherwise.
-    double death_jump = 0.0;
-    for (arma::uword r = 0; r < subj_status.n_elem; ++r) {
-      if (subj_status(r) == 2.0) {
-        arma::uword k = time_pos[subj_time(r)];
-        death_jump = b(k);
-        break;
-      }
-    }
-
-    // Influence.
-    double psi_i = sum_events - pref_a(j_star) - death_jump + pref_b(j_star);
-
-    // Store.
-    id[i] = key;
-    influence[i] = psi_i;
-  }
-
-	// Output.
-	return Rcpp::DataFrame::create(
-		Rcpp::Named("idx")=id,
-		Rcpp::Named("psi")=influence
-	);
+// Calculate MCF influence contributions at the last grid time <= tau.
+// [[Rcpp::export]]
+SEXP PsiMCF(
+    const arma::colvec idx, const arma::colvec event_rate, const arma::colvec haz,
+    const arma::colvec mcf, const arma::colvec prop_risk, const arma::colvec status,
+    const arma::colvec surv, const arma::colvec time, const arma::colvec weights,
+    const double tau
+) {
+  const MCFHistory history(idx, status, time, weights);
+  return ScalarMCFInfluence(history, status, weights, event_rate, haz, surv,
+                           prop_risk, tau, true);
 }

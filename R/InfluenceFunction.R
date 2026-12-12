@@ -32,19 +32,11 @@ InfluenceFunction <- function(
 
   type <- match.arg(type)
 
-  if (is.null(jump_weights)) {
-    jump_weights <- rep(1, nrow(data))
-  }
-  data$jump_weights <- jump_weights
+  data$jump_weights <- .ExpandJumpWeights(jump_weights, nrow(data))
 
   if (is.null(mcf)) {
-    mcf <- CalcMCF(
-      idx = data$idx,
-      status = data$status,
-      time = data$time,
-      jump_weights = data$jump_weights,
-      calc_var = FALSE
-    )
+    return(.FitMCF(data$idx, data$status, data$time, tau, data$jump_weights,
+                   pointwise = type == "MCF")$psi)
   }
 
   if (type == "AUC") {

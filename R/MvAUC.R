@@ -5,13 +5,15 @@
 #'
 #' @param data Per-process data for a single arm.
 #' @param tau Truncation time.
-#' @param calc_var Calculate variance components?
+#' @param calc_var Calculate influence contributions and area variance?
+#' @param calc_curve_var Calculate pointwise curve variances?
 #' @return List with area, mcf, psi, n, var_area.
 #' @noRd
 MvProcessAUC <- function(
     data,
     tau,
-    calc_var = TRUE
+    calc_var = TRUE,
+    calc_curve_var = calc_var
 ) {
 
   if (NROW(data) < 1) {
@@ -48,13 +50,14 @@ MvProcessAUC <- function(
     return(out)
   }
 
-  mcf <- CalcMCF(
-    idx = data$idx,
-    status = data$status,
-    time = data$time,
-    jump_weights = data$jump_weights,
-    calc_var = calc_var
-  )
+  if (calc_var) {
+    fit <- .FitMCF(data$idx, data$status, data$time, tau, data$jump_weights,
+                   calc_var = calc_curve_var)
+    mcf <- fit$mcf
+  } else {
+    mcf <- CalcMCF(data$idx, data$status, data$time, calc_var = calc_curve_var,
+                   jump_weights = data$jump_weights)
+  }
 
   area <- AUC(
     times = mcf$time,
@@ -62,7 +65,6 @@ MvProcessAUC <- function(
     tau = tau
   )
 
-  n <- length(unique(data$idx))
   out <- list(
     area = area,
     mcf = mcf,
@@ -70,15 +72,8 @@ MvProcessAUC <- function(
   )
 
   if (calc_var) {
-    psi_df <- VarAUC(
-      data = data[, c("idx", "status", "time", "jump_weights")],
-      tau = tau,
-      mcf = mcf,
-      return_psi = TRUE,
-      jump_weights = data$jump_weights
-    )
-    out$psi <- psi_df
-    out$var_area <- mean(psi_df$psi^2)
+    out$psi <- fit$psi
+    out$var_area <- mean(fit$psi$psi^2)
   }
 
   return(out)
@@ -92,6 +87,8 @@ MvProcessAUC <- function(
 #' @param tau Truncation time.
 #' @param cens_after_last Censor after last event?
 #' @param covar_cols Covariate column names, or NULL.
+#' @param calc_influence Calculate area influence contributions?
+#' @param calc_curve_var Calculate pointwise curve variances?
 #' @return List with per-process results and stacked influence matrix.
 #' @noRd
 MvArmTheta <- function(
@@ -99,7 +96,9 @@ MvArmTheta <- function(
     event_types,
     tau,
     cens_after_last = TRUE,
-    covar_cols = NULL
+    covar_cols = NULL,
+    calc_influence = TRUE,
+    calc_curve_var = TRUE
 ) {
 
   K <- length(event_types)
@@ -113,10 +112,12 @@ MvArmTheta <- function(
   names(mcf_list) <- as.character(event_types)
   n_ak <- numeric(K)
   names(n_ak) <- as.character(event_types)
-  psi_mat <- matrix(0, nrow = n_arm, ncol = K)
-  rownames(psi_mat) <- as.character(all_idx)
-  colnames(psi_mat) <- as.character(event_types)
-  eligible <- matrix(FALSE, nrow = n_arm, ncol = K)
+  psi_mat <- eligible <- NULL
+  if (calc_influence) {
+    psi_mat <- matrix(0, nrow = n_arm, ncol = K,
+                      dimnames = list(as.character(all_idx), as.character(event_types)))
+    eligible <- matrix(FALSE, nrow = n_arm, ncol = K)
+  }
   xbar_by_k <- vector("list", K)
   if (!is.null(covar_cols)) {
     subject_covars <- arm_data[match(all_idx, arm_data$idx), covar_cols, drop = FALSE]
@@ -142,21 +143,21 @@ MvArmTheta <- function(
     fit <- MvProcessAUC(
       data = proc,
       tau = tau,
-      calc_var = TRUE
+      calc_var = calc_influence,
+      calc_curve_var = calc_curve_var
     )
     areas[k] <- fit$area
     mcf_list[[as.character(et)]] <- fit$mcf
     n_ak[k] <- fit$n
 
-    psi_k <- fit$psi
-    eligibility_weight <- n_arm / fit$n
-
-    row_match <- match(as.character(psi_k$idx), rownames(psi_mat))
-    psi_mat[row_match, k] <- eligibility_weight * psi_k$psi
-    eligible[row_match, k] <- TRUE
-
-    if (!is.null(covar_cols)) {
-      xbar_by_k[[k]] <- colMeans(subject_covars[row_match, , drop = FALSE])
+    if (calc_influence) {
+      psi_k <- fit$psi
+      row_match <- match(psi_k$idx, all_idx)
+      psi_mat[row_match, k] <- (n_arm / fit$n) * psi_k$psi
+      eligible[row_match, k] <- TRUE
+      if (!is.null(covar_cols)) {
+        xbar_by_k[[k]] <- colMeans(subject_covars[row_match, , drop = FALSE])
+      }
     }
   }
 
@@ -185,6 +186,7 @@ MvArmTheta <- function(
 #' @param covar_cols Covariate column names or NULL.
 #' @param process_weights Optional contrast weights of length K.
 #' @param return_areas Return area summaries?
+#' @param estimates_only Return only the fitted contrast estimates?
 #' @return List of test statistics and covariance components.
 #' @noRd
 CalcMvAugAUC <- function(
@@ -195,36 +197,38 @@ CalcMvAugAUC <- function(
     cens_after_last = TRUE,
     covar_cols = NULL,
     process_weights = NULL,
-    return_areas = FALSE
+    return_areas = FALSE,
+    estimates_only = FALSE
 ) {
 
   K <- length(event_types)
 
   data0 <- data[data[["arm"]] == 0, , drop = FALSE]
   data1 <- data[data[["arm"]] == 1, , drop = FALSE]
+  calc_influence <- !estimates_only || !is.null(covar_cols)
 
   a0 <- MvArmTheta(
     arm_data = data0,
     event_types = event_types,
     tau = tau,
     cens_after_last = cens_after_last,
-    covar_cols = covar_cols
+    covar_cols = covar_cols,
+    calc_influence = calc_influence,
+    calc_curve_var = !estimates_only
   )
   a1 <- MvArmTheta(
     arm_data = data1,
     event_types = event_types,
     tau = tau,
     cens_after_last = cens_after_last,
-    covar_cols = covar_cols
+    covar_cols = covar_cols,
+    calc_influence = calc_influence,
+    calc_curve_var = !estimates_only
   )
 
   theta0 <- a0$areas
   theta1 <- a1$areas
   delta <- theta1 - theta0
-
-  sigma0 <- crossprod(a0$psi_mat) / a0$n_arm
-  sigma1 <- crossprod(a1$psi_mat) / a1$n_arm
-  cov_delta <- sigma1 / a1$n_arm + sigma0 / a0$n_arm
 
   if (!is.null(covar_cols)) {
     cov0 <- as.matrix(data0[match(a0$idx, data0$idx), covar_cols, drop = FALSE])
@@ -256,8 +260,13 @@ CalcMvAugAUC <- function(
     B <- MASS::ginv(sigma_imb) %*% gamma
     correction <- as.numeric(crossprod(B, delta_z))
     delta <- delta - correction
-    cov_delta <- cov_delta - crossprod(B, gamma)
   }
+  if (estimates_only) return(as.numeric(delta))
+
+  sigma0 <- crossprod(a0$psi_mat) / a0$n_arm
+  sigma1 <- crossprod(a1$psi_mat) / a1$n_arm
+  cov_delta <- sigma1 / a1$n_arm + sigma0 / a0$n_arm
+  if (!is.null(covar_cols)) cov_delta <- cov_delta - crossprod(B, gamma)
 
   se_delta <- sqrt(pmax(diag(cov_delta), 0))
   crit <- stats::qnorm(1 - alpha / 2)

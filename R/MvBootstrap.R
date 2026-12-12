@@ -56,9 +56,10 @@ BootSimMvAug <- function(data, event_types, tau, alpha = 0.05, reps = 2000,
     estimates <- rep(NA_real_, length(event_types))
     # Joint augmentation uses every process when estimating its coefficients.
     if (any(available) && (is.null(covar_cols) || all(available))) {
-      fit <- CalcMvAugAUC(do.call(rbind, boot_arms), event_types[available], tau,
-                          alpha, cens_after_last, covar_cols)
-      estimates[available] <- fit$contrasts$observed
+      estimates[available] <- CalcMvAugAUC(
+        do.call(rbind, boot_arms), event_types[available], tau, alpha,
+        cens_after_last, covar_cols, estimates_only = TRUE
+      )
     }
     estimates
   })

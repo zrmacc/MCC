@@ -90,23 +90,10 @@ GenPseudo <- function(
       min()
   }
 
-  # Tabulate MCF (needed for both types).
-  mcf <- CalcMCF(
-    idx = data$idx,
-    status = data$status,
-    time = data$time,
-    jump_weights = data$jump_weights,
-    calc_var = FALSE
-  )
-
-  # Calculate influence function.
-  out <- InfluenceFunction(
-    data = data,
-    tau = tau,
-    type = type,
-    mcf = mcf,
-    jump_weights = data$jump_weights
-  )
+  fit <- .FitMCF(data$idx, data$status, data$time, tau, data$jump_weights,
+                 pointwise = type == "MCF")
+  mcf <- fit$mcf
+  out <- fit$psi
 
   # Calculate parameter.
   if (type == "AUC") {

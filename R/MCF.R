@@ -38,19 +38,23 @@ CalcMCF <- function(
   jump_weights = NULL
 ){
   
-  # Jump weights.
-  n <- length(idx)
-  if (is.null(jump_weights)) jump_weights <- 1
-  if (length(jump_weights) == 1L) jump_weights <- rep(jump_weights, n)
-  
-  # Call MCF.
-  out <- CalcMCFCpp(
+  CalcMCFCpp(
     idx = idx,
     status = status,
     time = time,
-    weights = jump_weights,
+    weights = .ExpandJumpWeights(jump_weights, length(idx)),
     calc_var = calc_var
   )
-  return(out)
+}
+
+.ExpandJumpWeights <- function(jump_weights, n) {
+  if (is.null(jump_weights)) jump_weights <- 1
+  if (length(jump_weights) == 1L) rep(jump_weights, n) else jump_weights
+}
+
+.FitMCF <- function(idx, status, time, tau, jump_weights = NULL,
+                    pointwise = FALSE, calc_var = FALSE) {
+  FitMCFCpp(idx, status, time, .ExpandJumpWeights(jump_weights, length(idx)),
+            tau, pointwise, calc_var)
 }
 

@@ -85,34 +85,24 @@ AUC <- function(times, values, tau) {
 #' @export
 VarAUC <- function(data, tau, mcf = NULL, return_psi = FALSE, jump_weights = NULL) {
   
-  if (is.null(jump_weights)) {
-    jump_weights <- 1
-  }
-  data$jump_weights <- jump_weights
+  data$jump_weights <- .ExpandJumpWeights(jump_weights, nrow(data))
   
   if (is.null(mcf)) {
-    mcf <- CalcMCF(
-      idx = data$idx, 
-      status = data$status, 
-      time = data$time, 
-      jump_weights = data$jump_weights, 
-      calc_var = FALSE
+    out <- .FitMCF(data$idx, data$status, data$time, tau, data$jump_weights)$psi
+  } else {
+    out <- PsiAUC(
+      event_rate = mcf$weighted_event_rate,
+      grid_time = mcf$time,
+      idx = data$idx,
+      haz = mcf$haz,
+      nar = mcf$nar,
+      status = data$status,
+      surv = mcf$surv,
+      tau = tau,
+      time = data$time,
+      weights = data$jump_weights
     )
   }
-  
-  # Variance calculation.
-  out <- PsiAUC(
-    event_rate = mcf$weighted_event_rate,
-    grid_time = mcf$time,
-    idx = data$idx,
-    haz = mcf$haz,
-    nar = mcf$nar,
-    status = data$status,
-    surv = mcf$surv,
-    tau = tau,
-    time = data$time,
-    weights = data$jump_weights
-  )
   
   if (return_psi) {
     return(out)

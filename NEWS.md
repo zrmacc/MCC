@@ -6,6 +6,7 @@
 * Use the supplied jump weights in univariate covariate adjustment. Account for process-specific eligibility in multivariate covariate adjustment by giving ineligible subjects zero influence on the eligible covariate mean.
 * Permute treatment labels at the subject level within strata and include ties in two-sided Monte Carlo p-values. Center bootstrap tests for differences and log ratios at the observed contrast. Return missing bootstrap inference for a contrast with undefined draws while retaining available asymptotic results and unaffected bootstrap results.
 * Correct pointwise standard errors for stratified MCFs. In univariate and multivariate plots, count subjects as at risk at their terminal time and remove them immediately afterward.
+* Accelerate MCF tabulation and fixed-time influence calculations by grouping event times and reusing subject indices. Skip unused variance calculations in bootstrap and permutation draws while retaining the influence values needed for covariate adjustment.
 * Add regression tests for these fixes and integration tests comparing AUMCF with AUCIC for first-event outcomes.
 
 

@@ -58,7 +58,7 @@ BootSimStrat <- function(data, tau, alpha = 0.05, reps = 2000) {
   arms <- split(data, data$arm, drop = TRUE)
   draws <- vapply(seq_len(reps), function(i) {
     boot <- do.call(rbind, lapply(arms, StratGroupBoot))
-    CalcStratAUC(boot, tau = tau, alpha = alpha)$observed
+    CalcStratAUC(boot, tau = tau, alpha = alpha, calc_var = FALSE)$observed
   }, numeric(length(arms)))
   if (length(arms) == 1L) {
     data.frame(area = draws)
@@ -75,7 +75,7 @@ BootSimAug <- function(data, tau, alpha = 0.05, reps = 2000) {
   arms <- split(data, data$arm, drop = TRUE)
   draws <- vapply(seq_len(reps), function(i) {
     boot <- do.call(rbind, lapply(arms, GroupBoot))
-    CalcAugAUC(boot, tau = tau, alpha = alpha)$observed
+    .CalcAugAUC(boot, tau = tau, alpha = alpha, estimates_only = TRUE)
   }, numeric(1L))
   data.frame(boot_diff = draws)
 }
