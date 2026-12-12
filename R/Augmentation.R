@@ -70,7 +70,7 @@ CalcAugAUC <- function(
     se = se_delta,
     lower = delta - crit * se_delta,
     upper = delta + crit * se_delta,
-    p = 2 * stats::pnorm(q = abs(delta) / se_delta, lower.tail = FALSE)
+    p = .WaldP(delta, se_delta)
   )
   
   # Output
@@ -144,7 +144,8 @@ AugAUC <- function(
   )
   
   # Calculate influence contributions.
-  psi <- VarAUC(data, tau, mcf = mcf, return_psi = TRUE)
+  psi <- VarAUC(data, tau, mcf = mcf, return_psi = TRUE,
+                jump_weights = data$jump_weights)
   
   # Find variance of area.
   var_area <- mean(psi$psi^2)
@@ -236,15 +237,6 @@ CompareAugAUCs <- function(
   )
   obs_stats <- obs$contrasts
 
-  format_perm_pvals_aug <- function(perm_sim, obs_stats) {
-    data.frame(
-      method = "permutation",
-      contrast = "A1-A0",
-      observed = obs_stats$observed[1],
-      p = CalcP(perm_sim$perm_1sided)
-    )
-  }
-
   res <- .AddResamplingResults(
     obs_stats = obs_stats,
     data = data,
@@ -254,8 +246,7 @@ CompareAugAUCs <- function(
     perm = perm,
     reps = reps,
     boot_sim_fun = BootSimAug,
-    perm_sim_fun = PermSimAug,
-    format_perm_pvals = format_perm_pvals_aug
+    perm_sim_fun = PermSimAug
   )
 
   methods::new(

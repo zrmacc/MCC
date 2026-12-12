@@ -1,6 +1,8 @@
 // [[Rcpp::depends(RcppArmadillo)]]
 #include <RcppArmadillo.h>
 #include <unordered_map>
+#include "SubjectRiskEnd.h"
+#include "SurvivalLeft.h"
 
 // For debugging: Rcpp::Rcout << << std::endl; 
 
@@ -47,8 +49,7 @@ SEXP PsiAUC(
   const int n = unique_idx.size();
 
   // Left continuous survival function.
-  arma::colvec surv_left = arma::shift(surv, 1);
-  surv_left(0) = 1.0;
+  const arma::colvec surv_left = SurvivalLeft(surv);
 
   // Proportion at risk.
   const arma::colvec prop_risk = nar / nar(0);
@@ -99,7 +100,7 @@ SEXP PsiAUC(
   for (int i = 0; i < n; ++i) {
 
     // Current subject.
-    const int key = unique_idx(i);
+    const double key = unique_idx(i);
     const arma::uvec indices = arma::find(idx == key);
 
     // Subject data.
@@ -107,9 +108,8 @@ SEXP PsiAUC(
     const arma::colvec subj_status = status.elem(indices);
     const arma::colvec subj_weight = weights.elem(indices);
 
-    // Find the index of the subjects last observation time.
-    double t_last = subj_time.max();
-    arma::uword j_star = time_pos[t_last];
+    const double t_last = SubjectRiskEnd(subj_time, subj_status, grid_time(n_times - 1));
+    const arma::uword j_star = time_pos[t_last];
 
     // Sum contributions at the subject's event rows: sum a[k] * weight_k.
     double sum_events = 0.0;

@@ -1,3 +1,14 @@
+## Version 0.10.0
+
+* Preserve stratum and covariate alignment when long-format data are reordered. Accept subject-level baseline covariates keyed by subject ID, and validate that subjects stay in one arm and stratum and that each comparison stratum contains both arms.
+* Require a censoring or death row when `cens_after_last = FALSE`. Reject recurrent events after the applicable terminal time. In multivariate histories, use the earliest applicable global or process-specific terminal row, with death taking precedence at a tie. Align the low-level curve and influence calculations for histories without a terminal row.
+* Use common supported follow-up across contributing arms, strata, and event processes when `tau` is omitted. An explicit `tau` beyond common support or the observed follow-up range is accepted with a warning and constant continuation of the fitted curves.
+* Use the supplied jump weights in univariate covariate adjustment. Account for process-specific eligibility in multivariate covariate adjustment by giving ineligible subjects zero influence on the eligible covariate mean.
+* Permute treatment labels at the subject level within strata and include ties in two-sided Monte Carlo p-values. Center bootstrap tests for differences and log ratios at the observed contrast. Return missing bootstrap inference for a contrast with undefined draws while retaining available asymptotic results and unaffected bootstrap results.
+* Correct pointwise standard errors for stratified MCFs. In univariate and multivariate plots, count subjects as at risk at their terminal time and remove them immediately afterward.
+* Add regression tests for these fixes and integration tests comparing AUMCF with AUCIC for first-event outcomes.
+
+
 ## Version 0.9.0
 
 * Use exact empirical derivatives for MCF and AUMCF influence functions and pseudo-values, including tied event/death times and exhausted risk sets.

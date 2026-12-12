@@ -51,8 +51,8 @@ arms).}
 
 \item{color_lab}{Legend label when a single arm is plotted.}
 
-\item{cens_after_last}{Censor subjects without a terminal row after their
-last recurrent event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for an
+at-risk process without a terminal row? If \code{FALSE}, a row is required.}
 
 \item{event_type_name}{Name of event type column.}
 

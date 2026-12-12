@@ -312,3 +312,13 @@ test_that("InfluenceFunction type MCF with mcf = NULL matches precomputed mcf.",
   expect_equal(out_null$psi, out_mcf$psi)
 })
 
+
+test_that("curves and influence functions handle one distinct observation time", {
+  d <- data.frame(idx = c(1, 1, 2), time = 2, status = c(1, 2, 0))
+  mcf <- CalcMCF(d$idx, d$status, d$time)
+  expect_equal(mcf$mcf, 0.5)
+  expect_equal(mcf$var_mcf, 0.25)
+  expect_equal(CalcMCF(d$idx, d$status, d$time, calc_var = FALSE)$mcf, 0.5)
+  expect_equal(InfluenceFunction(d, tau = 2, type = "MCF")$psi, c(0.5, -0.5))
+  expect_equal(VarAUC(d, tau = 3, return_psi = TRUE)$psi, c(0.5, -0.5))
+})

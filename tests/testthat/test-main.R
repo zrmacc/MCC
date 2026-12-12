@@ -20,13 +20,7 @@ test_that("Test AUC comparison.", {
   tau <- 4
   
   GetAUCDiff <- function(data){
-    out <-suppressWarnings(
-      CompareAUCs(
-        data,
-        tau = tau,
-        cens_after_last = FALSE
-      ))
-    return(out)
+    CompareAUCs(data, tau = tau, cens_after_last = FALSE)
   }
   
   # Case 1.
@@ -36,10 +30,11 @@ test_that("Test AUC comparison.", {
     idx = c(1, 2, 3, 4)
   )
   data1$arm <- 1
+  data1 <- rbind(data1, transform(data1, time = 4, status = 0))
   auc1 <- 0.5 * (2 - 1) + 1.0 * (tau - 2)
   
   data0 <- data.frame(
-    time = c(1, 1, 2, 2),
+    time = c(1, 1, 4, 4),
     status = c(0, 2, 0, 2),
     idx = c(5, 6, 7, 8)
   )
@@ -61,6 +56,7 @@ test_that("Test AUC comparison.", {
     idx = c(1, 2, 3, 4)
   )
   data1$arm <- 1
+  data1 <- rbind(data1, transform(data1[data1$status == 1, ], time = 4, status = 0))
   auc1 <- 0.25 * (4 - 1) + 0.5 * (tau - 4)
   
   data0 <- data.frame(
@@ -69,6 +65,7 @@ test_that("Test AUC comparison.", {
     idx = c(5, 6, 7, 8)
   )
   data0$arm <- 0
+  data0 <- rbind(data0, transform(data0[data0$status == 1, ], time = 4, status = 0))
   auc0 <- 0.25 * (tau - 3)
   
   data <- rbind(data1, data0)

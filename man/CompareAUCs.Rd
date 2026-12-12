@@ -31,11 +31,12 @@ for treatment, 0 for reference.}
 
 \item{boot}{Logical, construct bootstrap confidence intervals (slow)?}
 
-\item{cens_after_last}{Should subjects who lack an explicit censoring time
-be censored after their last observed event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for subjects
+without a terminal row? If \code{FALSE}, a censoring or death row is required.}
 
-\item{covars}{Optional covariate matrix. Rows should correspond with the
-subject index `idx`. Factor and interaction terms should be expanded.}
+\item{covars}{Optional baseline covariates. Supply one row per input
+observation in input order or one row per subject keyed by `idx_name`.
+Expand factor and interaction terms before fitting.}
 
 \item{idx_name}{Name of column containing a unique subject index.}
 
@@ -47,10 +48,15 @@ subject index `idx`. Factor and interaction terms should be expanded.}
 censoring, 1 for event, 2 for death. Each subject should have an 
 observation-terminating event, either censoring or death.}
 
-\item{strata}{Optional stratification factor. Should not be provided if a
-covariate matrix is provided.}
+\item{strata}{Optional stratum per input row, constant within subject.
+Each observed stratum must include both arms. Supply either strata or
+covariates.}
 
-\item{tau}{Numeric truncation time.}
+\item{tau}{Non-negative truncation time. The default uses the common supported
+follow-up across contributing arms and strata. A supplied time beyond that
+support or the observed follow-up range is used with a warning and constant
+continuation of the fitted curves. Arm-stratum groups that end in death
+for all subjects still at risk do not shorten the common follow-up.}
 
 \item{time_name}{Name of column containing the observation time.}
 
@@ -75,12 +81,13 @@ the mean cumulative count curves, comparing treatment (arm = 1) with
 reference (arm = 0).
 }
 \details{
-Two methods of p-value calculation are available. For 'perm', treatment
-assignments are permuted on each iteration, and the p-value is the
-proportion of the *null* statistics that are as or more extreme than
-the *observed* statistics. For 'boot', the p-value is twice the proportion
-of bootstrap replicates on which the sign of the difference is areas is
-reversed.
+Permutation tests shuffle treatment assignments at the subject level within
+the supplied strata, or across subjects when strata are omitted. Use this
+test when the assignments are exchangeable under the null within those
+strata. The two-sided Monte Carlo tail includes ties. Bootstrap p-values
+use centered contrasts, with ratios tested on the log scale. The bootstrap
+ratio interval requires a positive reference area in the data and every
+draw. Log-ratio tests also require positive treatment areas.
 }
 \examples{
 \donttest{

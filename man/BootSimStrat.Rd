@@ -2,29 +2,22 @@
 % Please edit documentation in R/Bootstrap.R
 \name{BootSimStrat}
 \alias{BootSimStrat}
-\title{Bootstrap Inference for Stratified Estimator}
+\title{Bootstrap draws for a stratified analysis}
 \usage{
-BootSimStrat(data, obs_stats, tau, alpha = 0.05, reps = 2000)
+BootSimStrat(data, tau, alpha = 0.05, reps = 2000)
 }
 \arguments{
-\item{data}{Data.frame containing: idx, time, status, arm, strata.}
-
-\item{obs_stats}{Observed contrasts.}
+\item{data}{Formatted long-format event data.}
 
 \item{tau}{Truncation time.}
 
-\item{alpha}{Type I error.}
+\item{alpha}{Two-sided significance level.}
 
-\item{reps}{Simulations replicates.}
+\item{reps}{Number of bootstrap replicates.}
 }
 \value{
-Data.frame containing:
-\itemize{
-  \item Bootstrap difference 'boot_diff' and ratio 'boot_ratio' of areas.
-  \item An indicator that the bootstrap difference was of the opposite
-    sign, 'is_diff_sign'.
-}
+Data frame of bootstrap area or contrast estimates.
 }
 \description{
-Constructs bootstrap confidence intervals.
+Bootstrap draws for a stratified analysis
 }

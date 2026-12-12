@@ -23,11 +23,12 @@ FormatData(
 \item{arm_name}{Name of column containing treatment arm. Must be coded as 1
 for treatment, 0 for reference.}
 
-\item{cens_after_last}{Should subjects who lack an explicit censoring time
-be censored after their last observed event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for subjects
+without a terminal row? If \code{FALSE}, a censoring or death row is required.}
 
-\item{covars}{Optional covariate matrix. Rows should correspond with the
-subject index `idx`. Factor and interaction terms should be expanded.}
+\item{covars}{Optional baseline covariates. Supply either one row per input
+observation in input order or a data frame with one row per subject keyed
+by `idx_name`. Expand factor and interaction terms before fitting.}
 
 \item{idx_name}{Name of column containing a unique subject index.}
 
@@ -37,8 +38,8 @@ subject index `idx`. Factor and interaction terms should be expanded.}
 censoring, 1 for event, 2 for death. Each subject should have an 
 observation-terminating event, either censoring or death.}
 
-\item{strata}{Optional stratification factor. Should not be provided if a
-covariate matrix is provided.}
+\item{strata}{Optional stratum per input row, constant within subject.
+Supply either strata or covariates.}
 
 \item{time_name}{Name of column containing the observation time.}
 
@@ -50,5 +51,5 @@ Formatted data.frame.
 \description{
 Subsets the key columns for analysis, converts the index to an integer,
 adds placeholders for `strata` and `jump_weights` if not specified, checks
-to ensure each unique index has 1 and only 1 o
+that recurrent events fall within each subject's observation period.
 }

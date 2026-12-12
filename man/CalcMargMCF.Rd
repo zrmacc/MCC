@@ -16,4 +16,8 @@ Data.frame.
 Calculates the marginal MCF, averaged across strata, with stratum
 weights proportional to the total number of subjects (across arms)
 belonging to that stratum.
+Treating the stratum weights as fixed, each arm's pointwise sampling variance
+is the sum of squared stratum standard errors weighted by squared stratum weights.
+As with \code{CalcMCF}, \code{var_mcf} equals \code{se_mcf^2} times the
+number of subjects in that arm.
 }

@@ -5,6 +5,39 @@
 # Area under the mean cumulative function.
 # -----------------------------------------------------------------------------
 
+.FollowUpByGroup <- function(data, groups) {
+  time <- status <- NULL
+  data[data$status != 1L, , drop = FALSE] %>%
+    dplyr::group_by(dplyr::across(dplyr::all_of(groups))) %>%
+    dplyr::summarise(
+      last_time = max(time),
+      ends_in_death = all(status[time == max(time)] == 2L),
+      .groups = "drop"
+    )
+}
+
+# The default is bounded by the latest observed end even when all curves have
+# reached zero terminal-event survival.
+.ResolveAUCTau <- function(tau, follow_up) {
+  observed_end <- max(follow_up$last_time)
+  # When all subjects still at risk die, estimated survival is zero thereafter.
+  common_end <- min(c(observed_end, follow_up$last_time[!follow_up$ends_in_death]))
+  if (is.null(tau)) return(common_end)
+
+  if (!is.numeric(tau) || length(tau) != 1L || !is.finite(tau) || tau < 0) {
+    stop("tau must be a finite, non-negative number.", call. = FALSE)
+  }
+  if (tau > observed_end) {
+    warning("Requested tau (", tau, ") is beyond the observed follow-up range (ends at ",
+            observed_end, "). The fitted curves are carried forward as constants.", call. = FALSE)
+  } else if (tau > common_end) {
+    warning("Requested tau (", tau, ") is beyond common supported follow-up (ends at ",
+            common_end, "). The fitted curves are carried forward as constants where needed.",
+            call. = FALSE)
+  }
+  tau
+}
+
 #' Find Area Under the Curve
 #'
 #' @param times Time points.
@@ -47,6 +80,8 @@ AUC <- function(times, values, tau) {
 #' @param jump_weights Optional column of jump weights, controlling the size of the jump
 #'   in the cumulative count curve at times with status == 1.
 #' @return Numeric variance.
+#' @details As in \code{CalcMCF}, a subject without a censoring or death row
+#'   stays at risk through the end of the supplied time grid.
 #' @export
 VarAUC <- function(data, tau, mcf = NULL, return_psi = FALSE, jump_weights = NULL) {
   

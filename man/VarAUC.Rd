@@ -24,3 +24,7 @@ Numeric variance.
 \description{
 Calculate Variance of AUC
 }
+\details{
+As in \code{CalcMCF}, a subject without a censoring or death row
+  stays at risk through the end of the supplied time grid.
+}

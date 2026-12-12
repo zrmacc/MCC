@@ -25,8 +25,8 @@ SingleArmAUC(
 
 \item{boot}{Logical, construct bootstrap confidence intervals (slow)?}
 
-\item{cens_after_last}{Should subjects who lack an explicit censoring time
-be censored after their last observed event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for subjects
+without a terminal row? If \code{FALSE}, a censoring or death row is required.}
 
 \item{idx_name}{Name of column containing a unique subject index.}
 
@@ -38,7 +38,11 @@ observation-terminating event, either censoring or death.}
 
 \item{strata}{Optional stratification factor.}
 
-\item{tau}{Numeric truncation time.}
+\item{tau}{Non-negative truncation time. The default uses the common supported
+follow-up across contributing strata. A supplied time beyond that support
+or the observed follow-up range is used with a warning and constant
+continuation of the fitted curve. Strata that end in death for all
+subjects still at risk do not shorten the common follow-up.}
 
 \item{time_name}{Name of column containing the observation time.}
 

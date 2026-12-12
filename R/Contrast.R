@@ -1,3 +1,9 @@
+.WaldP <- function(estimate, se) {
+  result <- 2 * stats::pnorm(abs(estimate) / se, lower.tail = FALSE)
+  result[which(estimate == 0 & se == 0)] <- 1
+  result
+}
+
 # Purpose: Inference on the difference and ratio of AUCs.
 # Updated: 2024-02-24
 
@@ -27,7 +33,7 @@ ContrastAreas <- function(
     )
     out$lower <- out$observed - crit * out$se
     out$upper <- out$observed + crit * out$se
-    out$p <- 2 * stats::pnorm(q = out$observed / out$se, lower.tail = FALSE)
+    out$p <- .WaldP(out$observed, out$se)
     return(out)
   }
   
@@ -40,7 +46,7 @@ ContrastAreas <- function(
   
   # Difference.
   delta <- area1 - area0
-  rho <- area1 / area0
+  rho <- if (is.finite(area0) && area0 > 0) area1 / area0 else NA_real_
   
   # Output.
   out <- data.frame(
@@ -54,16 +60,15 @@ ContrastAreas <- function(
     se_diff <- sqrt(se1^2 + se0^2)
     delta_lower <- delta - crit * se_diff
     delta_upper <- delta + crit * se_diff
-    delta_p <- 2 * stats::pnorm(
-      q = abs(delta) / se_diff, lower.tail = FALSE)
-    
-    # Inference for rho.
-    rho <- area1 / area0 
-    se_rho_log <- sqrt(se1^2 / area1^2 + se0^2 / area0^2)
-    rho_lower <- rho * exp(- crit * se_rho_log)
-    rho_upper <- rho * exp(+ crit * se_rho_log)
-    rho_p <- 2 * stats::pnorm(
-      q = abs(log(rho)) / se_rho_log, lower.tail = FALSE)
+    delta_p <- .WaldP(delta, se_diff)
+
+    se_rho_log <- rho_lower <- rho_upper <- rho_p <- NA_real_
+    if (is.finite(rho) && rho > 0) {
+      se_rho_log <- sqrt(se1^2 / area1^2 + se0^2 / area0^2)
+      rho_lower <- rho * exp(-crit * se_rho_log)
+      rho_upper <- rho * exp(crit * se_rho_log)
+      rho_p <- .WaldP(log(rho), se_rho_log)
+    }
     
     # Output.
     out$se <- c(se_diff, rho * se_rho_log)

@@ -27,10 +27,12 @@ time, status, and event type.}
 
 \item{arm_name}{Name of treatment arm column (1 = treatment, 0 = reference).}
 
-\item{cens_after_last}{Censor subjects without a terminal row after their
-last recurrent event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for an
+at-risk process without a terminal row? If \code{FALSE}, a row is required.}
 
-\item{covars}{Optional subject-level covariates for augmentation adjustment.}
+\item{covars}{Optional baseline covariates for augmentation. Supply one row
+per input observation in input order or one row per subject keyed by
+`idx_name`.}
 
 \item{event_type_name}{Name of event type column.}
 
@@ -40,8 +42,11 @@ last recurrent event?}
 
 \item{status_name}{Name of status column (0 = censor, 1 = event, 2 = death).}
 
-\item{tau}{Truncation time; default is the minimum of the per-arm maximum
-observation times.}
+\item{tau}{Non-negative truncation time. The default uses the common supported
+follow-up across arms and event processes. A supplied time beyond that
+support or the observed follow-up range is used with a warning and constant
+continuation of the fitted curves. Arm-process groups that end in death
+for all subjects still at risk do not shorten the common follow-up.}
 
 \item{time_name}{Name of time column.}
 
@@ -68,12 +73,14 @@ For each event type \eqn{k} for which a subject is at risk (see section
 \strong{Risk sets}), follow-up must end with a single observation-terminating
 event (\code{status} is 0 or 2). A terminal row with missing
 \code{event_type} ends follow-up for all event types; a terminal row with
-\code{event_type = k} ends follow-up for process \eqn{k} only. If a patient
+\code{event_type = k} ends follow-up for process \eqn{k} only. The earlier
+terminal time determines follow-up when both rows apply, with death taking
+precedence over censoring at a tie. A later recurrent event is an input
+error. If a patient
 has a terminal event for some event types but not others, then by default
-(\code{cens_after_last = TRUE}) a censoring event is added immediately after
-the last recurrent event for each remaining at-risk event type. Set
-\code{cens_after_last = FALSE} to leave such patients at risk indefinitely
-(with a warning).
+(\code{cens_after_last = TRUE}) a censoring row is added at the last
+recurrent event time for each remaining at-risk event type. With
+\code{cens_after_last = FALSE}, a missing terminal row is an input error.
 }
 
 \section{Risk sets}{
@@ -93,7 +100,10 @@ this function.
 When \code{reps = NULL} (default), Wald confidence intervals are based on
 the influence-function covariance. These are marginal (per event type), not
 simultaneous over \eqn{\hat{\Delta}}. When \code{reps} is a positive
-integer, subject-level bootstrap intervals and p-values are appended.
+integer, subject-level bootstrap intervals and centered, two-sided
+bootstrap p-values are appended. If a draw lacks eligible subjects in an
+arm, the affected contrast is undefined. Bootstrap inference requires a
+defined estimate in every draw.
 }
 
 \examples{

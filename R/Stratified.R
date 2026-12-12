@@ -63,7 +63,7 @@ CalcStratAUC <- function(
   # Output
   if (return_areas) {
     
-    if (nrow(marg_areas) == 2) {
+    if (nrow(marg_areas) == 2 || length(unique(data$strata)) > 1L) {
       avg_mcf <- CalcMargMCF(data)
     } else {
       avg_mcf <- CalcMCF(
@@ -211,18 +211,19 @@ AvgMCF <- function(curve_list, strat_weights) {
   mcfs <- do.call(cbind, mcfs)
   avg_mcf <- mcfs %*% strat_weights
   aux <- function(x) {
-    g <- stats::stepfun(x$time, c(0, x$var_mcf), right = FALSE)
+    g <- stats::stepfun(x$time, c(0, x$se_mcf^2), right = FALSE)
     return(g(time))
   }
   vars <- lapply(curve_list, aux)
   vars <- do.call(cbind, vars)
   avg_var <- vars %*% (strat_weights^2)
+  n <- sum(vapply(curve_list, function(x) x$nar[1L], numeric(1L)))
   out <- data.frame(
     time = time,
     mcf = avg_mcf,
-    var_mcf = avg_var
+    var_mcf = n * avg_var,
+    se_mcf = sqrt(avg_var)
   )
-  out$se_mcf <- sqrt(out$var_mcf)
   return(out)
 }
 
@@ -231,6 +232,10 @@ AvgMCF <- function(curve_list, strat_weights) {
 #' Calculates the marginal MCF, averaged across strata, with stratum
 #' weights proportional to the total number of subjects (across arms)
 #' belonging to that stratum.
+#' Treating the stratum weights as fixed, each arm's pointwise sampling variance
+#' is the sum of squared stratum standard errors weighted by squared stratum weights.
+#' As with \code{CalcMCF}, \code{var_mcf} equals \code{se_mcf^2} times the
+#' number of subjects in that arm.
 #'
 #' @param data Data.frame containing (arm, idx, status, strata, time, jump_weights).
 #' @return Data.frame.
@@ -239,44 +244,29 @@ CalcMargMCF <- function(data) {
   arm <- idx <- status <- strata <- time <- jump_weights <- NULL
   data <- data %>%
     dplyr::select(arm, idx, status, strata, time, jump_weights)
-  n0 <- n1 <- n <- w <- NULL
+  n0 <- n1 <- NULL
   stratum_sizes <- data %>%
     dplyr::group_by(strata) %>%
     dplyr::summarise(
       n0 = length(unique(idx[arm == 0])),
       n1 = length(unique(idx[arm == 1])),
       .groups = "drop"
-    ) %>%
-    dplyr::mutate(
-      n = n0 + n1,
-      w = n / sum(n),
-      w0 = w / sum(w[n0 != 0]),
-      w1 = w / sum(w[n1 != 0])
     )
-  stratum_sizes$w1[stratum_sizes$n1 == 0] <- 0
-  stratum_sizes$w0[stratum_sizes$n0 == 0] <- 0
-  mcf1 <- data %>%
-    dplyr::filter(arm == 1) %>%
-    dplyr::group_by(strata) %>%
-    dplyr::reframe(
-      CalcMCF(idx = idx, status = status, time = time, jump_weights = jump_weights, calc_var = TRUE)
-    ) %>%
-    dplyr::group_by(strata) %>%
-    dplyr::group_split()
-  avg_mcf1 <- AvgMCF(mcf1, strat_weights = stratum_sizes$w1[stratum_sizes$w1 != 0])
-  avg_mcf1$arm <- 1
-  mcf0 <- data %>%
-    dplyr::filter(arm == 0) %>%
-    dplyr::group_by(strata) %>%
-    dplyr::reframe(
-      CalcMCF(idx = idx, status = status, time = time, jump_weights = jump_weights, calc_var = TRUE)
-    ) %>%
-    dplyr::group_by(strata) %>%
-    dplyr::group_split()
-  avg_mcf0 <- AvgMCF(mcf0, strat_weights = stratum_sizes$w0[stratum_sizes$w0 != 0])
-  avg_mcf0$arm <- 0
-  avg_mcf <- rbind(avg_mcf1, avg_mcf0)
-  return(avg_mcf)
+  arm_curves <- lapply(intersect(c(1, 0), data$arm), function(a) {
+    curves <- data[data$arm == a, , drop = FALSE] %>%
+      dplyr::group_by(strata) %>%
+      dplyr::reframe(
+        CalcMCF(idx = idx, status = status, time = time, jump_weights = jump_weights, calc_var = TRUE)
+      ) %>%
+      dplyr::group_by(strata) %>%
+      dplyr::group_split()
+    n_arm <- if (a == 1) stratum_sizes$n1 else stratum_sizes$n0
+    weights <- (stratum_sizes$n0 + stratum_sizes$n1)[n_arm > 0]
+    marginal <- AvgMCF(curves, strat_weights = weights / sum(weights))
+    marginal$arm <- a
+    marginal
+  })
+  do.call(rbind, arm_curves)
 }
 
 
@@ -341,7 +331,6 @@ SingleArmStratAUC <- function(
     # Simulate.
     boot_sim <- BootSimStrat(
       data = data,
-      obs_stats = obs_stats,
       tau = tau,
       alpha = alpha,
       reps = reps
@@ -445,21 +434,6 @@ CompareStratAUCs <- function(
   )
   obs_stats <- obs$contrasts
 
-  format_perm_pvals_strat <- function(perm_sim, obs_stats) {
-    perm_pvals <- perm_sim %>%
-      dplyr::select("perm_diff_1sided", "perm_ratio_1sided") %>%
-      dplyr::summarise(dplyr::across(dplyr::everything(), CalcP)) %>%
-      as.numeric()
-    out <- data.frame(
-      method = "permutation",
-      contrast = c("A1-A0", "A1/A0"),
-      observed = obs_stats$observed,
-      p = perm_pvals
-    )
-    rownames(out) <- NULL
-    out
-  }
-
   res <- .AddResamplingResults(
     obs_stats = obs_stats,
     data = data,
@@ -469,8 +443,7 @@ CompareStratAUCs <- function(
     perm = perm,
     reps = reps,
     boot_sim_fun = BootSimStrat,
-    perm_sim_fun = PermSimStrat,
-    format_perm_pvals = format_perm_pvals_strat
+    perm_sim_fun = PermSimStrat
   )
   pvals <- res$pvals
   pvals <- pvals[order(pvals$observed), ]

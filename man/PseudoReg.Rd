@@ -33,8 +33,8 @@ the area under the MCF through \code{tau}.}
 identifier and variables used by \code{formula}. If omitted, these
 variables are extracted from \code{data} and must be constant by subject.}
 
-\item{cens_after_last}{Should subjects without an explicit terminal row be
-censored after their last observed event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for subjects
+without a terminal row? If \code{FALSE}, a censoring or death row is required.}
 
 \item{idx_name}{Name of the subject identifier column.}
 

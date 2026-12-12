@@ -63,15 +63,13 @@ test_that("K = 1 matches CompareAUCs without covariates.", {
   )
   data <- rbind(data1, data0)
 
-  strat <- CompareAUCs(
-    data,
-    tau = tau,
-    cens_after_last = FALSE
+  expect_warning(
+    strat <- CompareAUCs(data, tau = tau, cens_after_last = FALSE),
+    "beyond the observed follow-up range"
   )
-  mv <- CompareMvAUCs(
-    data,
-    tau = tau,
-    cens_after_last = FALSE
+  expect_warning(
+    mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE),
+    "beyond the observed follow-up range"
   )
 
   expect_equal(mv@Areas$area, strat@MargAreas$area, tolerance = 1e-10)
@@ -176,7 +174,8 @@ test_that("Multivariate areas match hand calculations for K = 2.", {
     )
   ))
 
-  mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE)
+  expect_warning(mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE),
+                 "beyond the observed follow-up range")
 
   expect_equal(
     mv@Areas$area[mv@Areas$arm == 1 & mv@Areas$event_type == 1],
@@ -239,10 +238,9 @@ test_that("Risk set inferred from event_type rows changes sample size.", {
     )
   ))
 
-  mv <- CompareMvAUCs(
-    base,
-    tau = tau,
-    cens_after_last = FALSE
+  expect_warning(
+    mv <- CompareMvAUCs(base, tau = tau, cens_after_last = FALSE),
+    "beyond common supported follow-up"
   )
 
   expect_equal(
@@ -277,7 +275,8 @@ test_that("Typed terminal only places subject at risk with zero events.", {
     )
   ))
 
-  mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE)
+  expect_warning(mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE),
+                 "beyond the observed follow-up range")
   area1_t2 <- mv@Areas$area[mv@Areas$arm == 1 & mv@Areas$event_type == 2]
   n1_t2 <- mv@Areas$n[mv@Areas$arm == 1 & mv@Areas$event_type == 2]
   expect_equal(n1_t2, 1)
@@ -311,7 +310,8 @@ test_that("Typed terminal ends one process only.", {
     )
   ))
 
-  mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE)
+  expect_warning(mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE),
+                 "beyond common supported follow-up")
   area1_t2 <- mv@Areas$area[mv@Areas$arm == 1 & mv@Areas$event_type == 2]
   expect_equal(area1_t2, 2)
 })
@@ -346,13 +346,13 @@ test_that("Partial typed terminals receive cens_after_last for other types.", {
   expect_equal(subj1$time, c(3, 3))
   expect_equal(subj1$status, c(1L, 0L))
 
-  expect_warning(
+  expect_error(
     MCC:::FormatMvData(
       data = data,
       cens_after_last = FALSE,
       event_type_name = "event_type"
     ),
-    "Patients without observation terminating events were found for: idx 1, event_type 2"
+    "Subject 1 requires a terminal row .*event type 2"
   )
 })
 
@@ -388,7 +388,7 @@ test_that("Global terminal ends follow-up for all event types.", {
     4
   )
   expect_no_warning(
-    CompareMvAUCs(data, tau = 5, cens_after_last = FALSE)
+    CompareMvAUCs(data, tau = 3, cens_after_last = FALSE)
   )
 })
 
@@ -516,18 +516,18 @@ test_that("Subjects without type-k rows skip terminal validation for k.", {
     )
   ))
 
-  expect_warning(
+  expect_error(
     CompareMvAUCs(
       data,
       tau = 4,
       cens_after_last = FALSE
     ),
-    "Patients without observation terminating events were found for: idx 1, event_type 1"
+    "Subject 1 requires a terminal row .*event type 1"
   )
   expect_no_warning(
     CompareMvAUCs(
       data,
-      tau = 4,
+      tau = 1,
       cens_after_last = TRUE
     )
   )
@@ -563,7 +563,7 @@ test_that("Subjects not at risk for event type skip terminal validation.", {
   expect_no_warning(
     CompareMvAUCs(
       data,
-      tau = 5,
+      tau = 2,
       cens_after_last = FALSE
     )
   )
@@ -612,11 +612,9 @@ test_that("Optional weights produce scalar weighted contrast.", {
     )
   ))
 
-  mv <- CompareMvAUCs(
-    data,
-    tau = tau,
-    cens_after_last = FALSE,
-    process_weights = c(1, 1)
+  expect_warning(
+    mv <- CompareMvAUCs(data, tau = tau, cens_after_last = FALSE, process_weights = c(1, 1)),
+    "beyond the observed follow-up range"
   )
 
   comp_sum <- sum(mv@Pvals$observed[mv@Pvals$method == "asymptotic"])

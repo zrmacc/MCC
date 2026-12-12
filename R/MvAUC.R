@@ -116,7 +116,11 @@ MvArmTheta <- function(
   psi_mat <- matrix(0, nrow = n_arm, ncol = K)
   rownames(psi_mat) <- as.character(all_idx)
   colnames(psi_mat) <- as.character(event_types)
+  eligible <- matrix(FALSE, nrow = n_arm, ncol = K)
   xbar_by_k <- vector("list", K)
+  if (!is.null(covar_cols)) {
+    subject_covars <- arm_data[match(all_idx, arm_data$idx), covar_cols, drop = FALSE]
+  }
 
   for (k in seq_len(K)) {
     et <- event_types[k]
@@ -149,15 +153,10 @@ MvArmTheta <- function(
 
     row_match <- match(as.character(psi_k$idx), rownames(psi_mat))
     psi_mat[row_match, k] <- eligibility_weight * psi_k$psi
+    eligible[row_match, k] <- TRUE
 
     if (!is.null(covar_cols)) {
-      cov_sub <- arm_k %>%
-        dplyr::distinct(idx, dplyr::across(dplyr::all_of(covar_cols))) %>%
-        dplyr::filter(idx %in% at_risk_idx)
-      xbar_by_k[[k]] <- colMeans(
-        as.matrix(cov_sub[, covar_cols, drop = FALSE]),
-        na.rm = TRUE
-      )
+      xbar_by_k[[k]] <- colMeans(subject_covars[row_match, , drop = FALSE])
     }
   }
 
@@ -169,6 +168,7 @@ MvArmTheta <- function(
     n_ak = n_ak,
     psi_mat = psi_mat,
     idx = all_idx,
+    eligible = eligible,
     xbar_by_k = xbar_by_k
   )
   return(out)
@@ -227,26 +227,20 @@ CalcMvAugAUC <- function(
   cov_delta <- sigma1 / a1$n_arm + sigma0 / a0$n_arm
 
   if (!is.null(covar_cols)) {
-    cov0 <- data0 %>%
-      dplyr::distinct(idx, dplyr::across(dplyr::all_of(covar_cols))) %>%
-      dplyr::arrange(idx)
-    cov1 <- data1 %>%
-      dplyr::distinct(idx, dplyr::across(dplyr::all_of(covar_cols))) %>%
-      dplyr::arrange(idx)
-    cov0 <- as.matrix(cov0[match(a0$idx, cov0$idx), covar_cols, drop = FALSE])
-    cov1 <- as.matrix(cov1[match(a1$idx, cov1$idx), covar_cols, drop = FALSE])
+    cov0 <- as.matrix(data0[match(a0$idx, data0$idx), covar_cols, drop = FALSE])
+    cov1 <- as.matrix(data1[match(a1$idx, data1$idx), covar_cols, drop = FALSE])
 
     aug0 <- CalcMvAugCompArm(
       covars = cov0,
       psi_mat = a0$psi_mat,
       xbar_by_k = a0$xbar_by_k,
-      n_a = a0$n_arm
+      eligible = a0$eligible
     )
     aug1 <- CalcMvAugCompArm(
       covars = cov1,
       psi_mat = a1$psi_mat,
       xbar_by_k = a1$xbar_by_k,
-      n_a = a1$n_arm
+      eligible = a1$eligible
     )
 
     sigma_imb <- aug0$sigma + aug1$sigma
@@ -275,7 +269,7 @@ CalcMvAugAUC <- function(
     se = se_delta,
     lower = as.numeric(delta) - crit * se_delta,
     upper = as.numeric(delta) + crit * se_delta,
-    p = 2 * stats::pnorm(abs(as.numeric(delta)) / se_delta, lower.tail = FALSE),
+    p = .WaldP(delta, se_delta),
     stringsAsFactors = FALSE
   )
 
@@ -294,7 +288,7 @@ CalcMvAugAUC <- function(
       se = se_w,
       lower = obs_w - crit * se_w,
       upper = obs_w + crit * se_w,
-      p = 2 * stats::pnorm(abs(obs_w) / se_w, lower.tail = FALSE),
+      p = .WaldP(obs_w, se_w),
       stringsAsFactors = FALSE
     )
   }

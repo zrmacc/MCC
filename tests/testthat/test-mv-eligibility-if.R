@@ -270,7 +270,8 @@ test_that("Omitting eligibility weight underestimates contrast SE.", {
 
 test_that("Augmentation uses process-specific eligible covariate means.", {
   data <- .PartialEligTestData()
-  data$X <- c(0, 1, 2, -1, 0.5, 1.5)
+  x <- c(0, 1, 2, -1, 0.5, 1.5)
+  data$X <- x[match(data$idx, unique(data$idx))]
   fmt <- MCC:::FormatMvData(
     data = data,
     event_type_name = "event_type",

@@ -5,11 +5,13 @@
 #'
 #' @param covars Subject-level covariate matrix (n x p).
 #' @param xbar_by_k List of length K with p-vectors of covariate means.
+#' @param eligible Subject-by-process eligibility matrix.
 #' @return Matrix (n x Kp).
 #' @noRd
 .MvStackResid <- function(
     covars,
-    xbar_by_k
+    xbar_by_k,
+    eligible
 ) {
 
   K <- length(xbar_by_k)
@@ -18,7 +20,9 @@
   out <- matrix(0, nrow = n, ncol = K * p)
   for (k in seq_len(K)) {
     cols <- ((k - 1L) * p + 1L):(k * p)
-    out[, cols] <- sweep(covars, 2, xbar_by_k[[k]], "-")
+    at_risk <- eligible[, k]
+    out[at_risk, cols] <- sweep(covars[at_risk, , drop = FALSE], 2, xbar_by_k[[k]], "-") /
+      mean(at_risk)
   }
   return(out)
 }
@@ -29,24 +33,20 @@
 #' @param covars Subject-level covariate matrix (n x p).
 #' @param psi_mat Influence matrix (n x K).
 #' @param xbar_by_k Named list of covariate means per event type.
-#' @param n_a Arm sample size.
+#' @param eligible Subject-by-process eligibility matrix.
 #' @return List with sigma (Kp x Kp) and gamma (Kp x K).
 #' @noRd
 CalcMvAugCompArm <- function(
     covars,
     psi_mat,
     xbar_by_k,
-    n_a
+    eligible
 ) {
 
-  K <- ncol(psi_mat)
-  p <- ncol(covars)
-  resid <- .MvStackResid(covars = covars, xbar_by_k = xbar_by_k)
+  n_a <- nrow(covars)
+  resid <- .MvStackResid(covars, xbar_by_k, eligible)
   sigma <- crossprod(resid) / (n_a * n_a)
-  gamma <- matrix(0, nrow = K * p, ncol = K)
-  for (k in seq_len(K)) {
-    gamma[, k] <- crossprod(resid, psi_mat[, k]) / (n_a * n_a)
-  }
+  gamma <- crossprod(resid, psi_mat) / (n_a * n_a)
   out <- list(
     sigma = sigma,
     gamma = gamma,

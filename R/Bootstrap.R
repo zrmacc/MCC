@@ -35,145 +35,47 @@ GroupBoot <- function(data) {
 #' @return Bootstrapped data.frame.
 #' @noRd
 StratGroupBoot <- function(data) {
-  out <- lapply(split(x = data, f = data$strata), GroupBoot)
+  out <- lapply(split(x = data, f = data$strata, drop = TRUE), GroupBoot)
   out <- do.call(rbind, out)
   return(out)
 }
 
-# -----------------------------------------------------------------------------
-# Bootstrap inference
-# -----------------------------------------------------------------------------
-
-#' Bootstrap Inference for Stratified Estimator
-#'
-#' Constructs bootstrap confidence intervals.
-#'
-#' @param data Data.frame containing: idx, time, status, arm, strata.
-#' @param obs_stats Observed contrasts.
-#' @param tau Truncation time.
-#' @param alpha Type I error.
-#' @param reps Simulations replicates.
-#' @return Data.frame containing:
-#' \itemize{
-#'   \item Bootstrap difference 'boot_diff' and ratio 'boot_ratio' of areas.
-#'   \item An indicator that the bootstrap difference was of the opposite
-#'     sign, 'is_diff_sign'.
-#' }
-BootSimStrat <- function(
-  data,
-  obs_stats,
-  tau,
-  alpha = 0.05,
-  reps = 2000
-) {
-  
-  # Partition data.
-  arm <- NULL
-  data1 <- data %>% dplyr::filter(arm == 1)
-  data0 <- data %>% dplyr::filter(arm == 0)
-  
-  # Bootstrap function.
-  Loop <- function(b) {
-    
-    # Bootstrap data sets.
-    boot0 <- StratGroupBoot(data0)
-    boot1 <- StratGroupBoot(data1)
-    boot <- rbind(boot0, boot1)
-    
-    # Bootstrap statistics.
-    boot_stats <- CalcStratAUC(
-      data = boot,
-      tau = tau,
-      alpha = alpha,
-      return_areas = FALSE
-    )
-    names(boot_stats) <- paste0("boot_", names(boot_stats))
-    
-    # Bootstrap p-value indicators.
-    # Indicator is 1 if the sign of the difference in areas is opposite that observed.
-    is_diff_sign <- sign(boot_stats$boot_observed[1]) != sign(obs_stats$observed[1])
-    
-    # Results
-    out <- c(
-      boot_stats$boot_observed,
-      is_diff_sign
-    )
-    return(out)
+.ValidateResamplingReps <- function(reps) {
+  if (!is.numeric(reps) || length(reps) != 1L || !is.finite(reps) ||
+      reps < 1 || reps != floor(reps)) {
+    stop("The number of resampling replicates must be a positive integer.", call. = FALSE)
   }
-  
-  sim <- lapply(seq_len(reps), Loop)
-  sim <- data.frame(do.call(rbind, sim))
-  if (nrow(obs_stats) == 2) {
-    colnames(sim) <- c("boot_diff", "boot_ratio", "is_diff_sign")
-  } else {
-    colnames(sim) <- c("area", "is_diff_sign")
-    sim <- sim[, c("area"), drop = FALSE]
-  }
-  return(sim)
 }
 
-
-# -----------------------------------------------------------------------------
-
-
-#' Bootstrap Inference for Augmentation Estimator
+#' Bootstrap draws for a stratified analysis
 #'
-#' Constructs bootstrap confidence intervals.
-#'
-#' @param data Data.frame containing: idx, time, status, arm, strata.
-#' @param obs_stats Observed contrasts.
+#' @param data Formatted long-format event data.
 #' @param tau Truncation time.
-#' @param alpha Type I error.
-#' @param reps Simulations replicates.
-#' @return Data.frame containing:
-#' \itemize{
-#'   \item Bootstrap difference 'boot_diff' and ratio 'boot_ratio' of areas.
-#'   \item An indicator that the bootstrap difference was of the opposite
-#'     sign, '1side_boot_diff'.
-#' }
-BootSimAug <- function(
-  data,
-  obs_stats,
-  tau,
-  alpha = 0.05,
-  reps = 2000
-) {
-  
-  # Partition data.
-  arm <- NULL
-  data1 <- data %>% dplyr::filter(arm == 1)
-  data0 <- data %>% dplyr::filter(arm == 0)
-  
-  # Bootstrap function.
-  Loop <- function(b) {
-    
-    # Bootstrap data sets.
-    boot0 <- GroupBoot(data0)
-    boot1 <- GroupBoot(data1)
-    boot <- rbind(boot1, boot0)
-    
-    # Bootstrap statistics.
-    boot_stats <- CalcAugAUC(
-      data = boot,
-      tau = tau,
-      alpha = alpha
-    )
-    names(boot_stats) <- paste0("boot_", names(boot_stats))
-    
-    # Bootstrap p-value indicators.
-    # Indicator is 1 if the sign of the difference in areas is opposite that observed.
-    is_diff_sign <- sign(boot_stats$boot_observed[1]) != sign(obs_stats$observed[1])
-    
-    # Results
-    out <- c(
-      boot_stats$boot_observed,
-      is_diff_sign
-    )
-    return(out)
+#' @param alpha Two-sided significance level.
+#' @param reps Number of bootstrap replicates.
+#' @return Data frame of bootstrap area or contrast estimates.
+BootSimStrat <- function(data, tau, alpha = 0.05, reps = 2000) {
+  arms <- split(data, data$arm, drop = TRUE)
+  draws <- vapply(seq_len(reps), function(i) {
+    boot <- do.call(rbind, lapply(arms, StratGroupBoot))
+    CalcStratAUC(boot, tau = tau, alpha = alpha)$observed
+  }, numeric(length(arms)))
+  if (length(arms) == 1L) {
+    data.frame(area = draws)
+  } else {
+    data.frame(boot_diff = draws[1L, ], boot_ratio = draws[2L, ])
   }
-  
-  sim <- lapply(seq_len(reps), Loop)
-  sim <- data.frame(do.call(rbind, sim))
-  colnames(sim) <- c("boot_diff", "is_diff_sign")
-  return(sim)
+}
+
+#' Bootstrap draws for an augmented comparison
+#'
+#' @inheritParams BootSimStrat
+#' @return Data frame of bootstrap adjusted differences.
+BootSimAug <- function(data, tau, alpha = 0.05, reps = 2000) {
+  arms <- split(data, data$arm, drop = TRUE)
+  draws <- vapply(seq_len(reps), function(i) {
+    boot <- do.call(rbind, lapply(arms, GroupBoot))
+    CalcAugAUC(boot, tau = tau, alpha = alpha)$observed
+  }, numeric(1L))
+  data.frame(boot_diff = draws)
 }

@@ -17,12 +17,14 @@
 #' \strong{Risk sets}), follow-up must end with a single observation-terminating
 #' event (\code{status} is 0 or 2). A terminal row with missing
 #' \code{event_type} ends follow-up for all event types; a terminal row with
-#' \code{event_type = k} ends follow-up for process \eqn{k} only. If a patient
+#' \code{event_type = k} ends follow-up for process \eqn{k} only. The earlier
+#' terminal time determines follow-up when both rows apply, with death taking
+#' precedence over censoring at a tie. A later recurrent event is an input
+#' error. If a patient
 #' has a terminal event for some event types but not others, then by default
-#' (\code{cens_after_last = TRUE}) a censoring event is added immediately after
-#' the last recurrent event for each remaining at-risk event type. Set
-#' \code{cens_after_last = FALSE} to leave such patients at risk indefinitely
-#' (with a warning).
+#' (\code{cens_after_last = TRUE}) a censoring row is added at the last
+#' recurrent event time for each remaining at-risk event type. With
+#' \code{cens_after_last = FALSE}, a missing terminal row is an input error.
 #'
 #' @section Risk sets:
 #' A subject is at risk for process \eqn{k} if they have at least one row with
@@ -38,21 +40,29 @@
 #' When \code{reps = NULL} (default), Wald confidence intervals are based on
 #' the influence-function covariance. These are marginal (per event type), not
 #' simultaneous over \eqn{\hat{\Delta}}. When \code{reps} is a positive
-#' integer, subject-level bootstrap intervals and p-values are appended.
+#' integer, subject-level bootstrap intervals and centered, two-sided
+#' bootstrap p-values are appended. If a draw lacks eligible subjects in an
+#' arm, the affected contrast is undefined. Bootstrap inference requires a
+#' defined estimate in every draw.
 #'
 #' @param data Data.frame in long format with columns for arm, subject index,
 #'   time, status, and event type.
 #' @param alpha Type I error level.
 #' @param arm_name Name of treatment arm column (1 = treatment, 0 = reference).
-#' @param cens_after_last Censor subjects without a terminal row after their
-#'   last recurrent event?
-#' @param covars Optional subject-level covariates for augmentation adjustment.
+#' @param cens_after_last Add censoring at the last recurrent event for an
+#'   at-risk process without a terminal row? If \code{FALSE}, a row is required.
+#' @param covars Optional baseline covariates for augmentation. Supply one row
+#'   per input observation in input order or one row per subject keyed by
+#'   `idx_name`.
 #' @param event_type_name Name of event type column.
 #' @param idx_name Name of subject index column.
 #' @param reps Number of bootstrap replicates; \code{NULL} for asymptotic only.
 #' @param status_name Name of status column (0 = censor, 1 = event, 2 = death).
-#' @param tau Truncation time; default is the minimum of the per-arm maximum
-#'   observation times.
+#' @param tau Non-negative truncation time. The default uses the common supported
+#'   follow-up across arms and event processes. A supplied time beyond that
+#'   support or the observed follow-up range is used with a warning and constant
+#'   continuation of the fitted curves. Arm-process groups that end in death
+#'   for all subjects still at risk do not shorten the common follow-up.
 #' @param time_name Name of time column.
 #' @param process_weights Optional numeric vector of length \eqn{K} defining
 #'   contrast weights for the secondary scalar estimand
@@ -83,35 +93,22 @@ CompareMvAUCs <- function(
     process_weights = NULL
 ) {
 
-  data <- data %>%
-    dplyr::rename(
-      arm = dplyr::all_of(arm_name),
-      idx = dplyr::all_of(idx_name),
-      status = dplyr::all_of(status_name),
-      time = dplyr::all_of(time_name)
-    )
-
-  arm1_idx <- unique(data[["idx"]][data[["arm"]] == 1])
-  arm0_idx <- unique(data[["idx"]][data[["arm"]] == 0])
-  if (length(intersect(arm1_idx, arm0_idx)) > 0) {
-    stop(
-      "Patients in different arms with the same identifier (idx) ",
-      "were detected. Each patient should have a unique identifier."
-    )
-  }
-
+  if (!is.null(reps)) .ValidateResamplingReps(reps)
   fmt <- FormatMvData(
     data = data,
-    arm_name = "arm",
+    arm_name = arm_name,
     cens_after_last = cens_after_last,
     covars = covars,
     event_type_name = event_type_name,
-    idx_name = "idx",
-    status_name = "status",
-    time_name = "time"
+    idx_name = idx_name,
+    status_name = status_name,
+    time_name = time_name
   )
 
   data <- fmt$data
+  if (!setequal(data$arm, 0:1)) {
+    stop("Supply observations in both arms, coded 0 and 1.", call. = FALSE)
+  }
   event_types <- fmt$event_types
   cens_after_last <- if (fmt$univariate_path) {
     cens_after_last
@@ -130,13 +127,8 @@ CompareMvAUCs <- function(
     )
   }
 
-  if (is.null(tau)) {
-    tau <- data %>%
-      dplyr::group_by(arm) %>%
-      dplyr::summarise(max_t = max(time), .groups = "drop") %>%
-      dplyr::pull(max_t) %>%
-      min()
-  }
+  follow_up <- if (fmt$univariate_path) .FollowUpByGroup(data, "arm") else fmt$follow_up
+  tau <- .ResolveAUCTau(tau, follow_up)
 
   obs <- CalcMvAugAUC(
     data = data,
@@ -158,8 +150,7 @@ CompareMvAUCs <- function(
     alpha = alpha,
     reps = reps,
     cens_after_last = cens_after_last,
-    covar_cols = covar_cols,
-    process_weights = process_weights
+    covar_cols = covar_cols
   )
 
   weighted <- obs$weighted

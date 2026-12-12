@@ -1,6 +1,9 @@
 // [[Rcpp::depends(RcppArmadillo)]]
 #include <RcppArmadillo.h>
+#include <cmath>
 #include <unordered_map>
+#include "SubjectRiskEnd.h"
+#include "SurvivalLeft.h"
 
 // For debugging: Rcpp::Rcout << << std::endl; 
 
@@ -68,8 +71,7 @@ arma::colvec VarMCF(
   arma::colvec var = arma::zeros(n_times);
 
   // Left-continuous versions for integration.
-  arma::colvec surv_left = arma::shift(surv, 1); 
-  surv_left(0) = 1.0;
+  const arma::colvec surv_left = SurvivalLeft(surv);
 
   // Safe version of proportion at risk:
   // Summand is set to zero where proportion at risk is zero.
@@ -97,7 +99,7 @@ arma::colvec VarMCF(
     ind_risk.zeros();
     
     // Current subject.
-    const int key = unique_idx(i);
+    const double key = unique_idx(i);
     const arma::uvec indices = arma::find(idx == key);
     
     // Subject's time and status.
@@ -106,7 +108,7 @@ arma::colvec VarMCF(
     const arma::colvec subj_weight = weights.elem(indices);
     
     // Find index for last time the subject was at risk.
-    const double t_last = subj_time.max();
+    const double t_last = SubjectRiskEnd(subj_time, subj_status, unique_times(n_times - 1));
     const arma::uword j_star = time_pos[t_last];
     ind_risk.subvec(0, j_star).ones();
 
@@ -185,8 +187,7 @@ SEXP PsiMCF(
     }
   }
 
-  arma::colvec surv_left = arma::shift(surv, 1);
-  surv_left(0) = 1.0;
+  const arma::colvec surv_left = SurvivalLeft(surv);
 
   arma::colvec prop_risk_safe = prop_risk;
   prop_risk_safe.elem(arma::find(prop_risk_safe == 0.0)).fill(arma::datum::inf);
@@ -217,7 +218,7 @@ SEXP PsiMCF(
     const arma::colvec subj_status = status.elem(indices);
     const arma::colvec subj_weight = weights.elem(indices);
 
-    const double t_last = subj_time.max();
+    const double t_last = SubjectRiskEnd(subj_time, subj_status, unique_times(n_times - 1));
     const arma::uword j_star = time_pos[t_last];
     ind_risk.subvec(0, j_star).ones();
 
@@ -284,6 +285,30 @@ SEXP CalcMCFCpp(
 	const bool calc_var = true
 ){
 
+  if (idx.is_empty() || status.n_elem != idx.n_elem || time.n_elem != idx.n_elem ||
+      weights.n_elem != idx.n_elem) {
+    Rcpp::stop("Supply non-empty history vectors of equal length.");
+  }
+  std::unordered_map<double, double> terminal_times;
+  for (arma::uword row = 0; row < idx.n_elem; ++row) {
+    if (!std::isfinite(idx(row)) || !std::isfinite(time(row)) || time(row) < 0.0 ||
+        !std::isfinite(weights(row))) {
+      Rcpp::stop("Subject indices and weights must be finite and times must be finite and non-negative.");
+    }
+    if (status(row) != 0.0 && status(row) != 1.0 && status(row) != 2.0) {
+      Rcpp::stop("Status must be coded as 0 (censoring), 1 (event), or 2 (death).");
+    }
+    if (status(row) != 1.0 && !terminal_times.emplace(idx(row), time(row)).second) {
+      Rcpp::stop("A subject has multiple observation terminating events.");
+    }
+  }
+  for (arma::uword row = 0; row < idx.n_elem; ++row) {
+    const auto terminal = terminal_times.find(idx(row));
+    if (terminal != terminal_times.end() && time(row) > terminal->second) {
+      Rcpp::stop("A subject has an event after the observation terminating time.");
+    }
+  }
+
 	// Tabulte the number of censorings, events, and deaths,
 	// at each unique event time.
 
@@ -341,8 +366,7 @@ SEXP CalcMCFCpp(
 	const arma::colvec surv = arma::cumprod(1 - haz);
 
 	// Left continuous version of survival function.
-	arma::colvec surv_left = arma::shift(surv, 1);
-	surv_left(0) = 1.0;
+	const arma::colvec surv_left = SurvivalLeft(surv);
 
 	// Event rate.
 	const arma::colvec event_rate = event / nar;

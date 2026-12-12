@@ -10,15 +10,19 @@
 #' @param data Data.frame. 
 #' @param alpha Type I error level.
 #' @param boot Logical, construct bootstrap confidence intervals (slow)?
-#' @param cens_after_last Should subjects who lack an explicit censoring time
-#'   be censored after their last observed event? 
+#' @param cens_after_last Add censoring at the last recurrent event for subjects
+#'   without a terminal row? If \code{FALSE}, a censoring or death row is required.
 #' @param idx_name Name of column containing a unique subject index.
 #' @param reps Number of replicates for bootstrap inference.
 #' @param status_name Name of column containing the status. Must be coded as 0 for
 #'   censoring, 1 for event, 2 for death. Each subject should have an 
 #'   observation-terminating event, either censoring or death.
 #' @param strata Optional stratification factor.
-#' @param tau Numeric truncation time.
+#' @param tau Non-negative truncation time. The default uses the common supported
+#'   follow-up across contributing strata. A supplied time beyond that support
+#'   or the observed follow-up range is used with a warning and constant
+#'   continuation of the fitted curve. Strata that end in death for all
+#'   subjects still at risk do not shorten the common follow-up.
 #' @param time_name Name of column containing the observation time.
 #' @param jump_weights Optional column of jump weights, controlling the size of the jump
 #'   in the cumulative count curve at times with status == 1.
@@ -55,31 +59,19 @@ SingleArmAUC <- function(
     jump_weights = NULL
 ) {
   
-  # Rename columns as necessary.
-  idx <- time <- status <- NULL
-  data <- data %>%
-    dplyr::rename(
-      idx = {{idx_name}},
-      status = {{status_name}},
-      time = {{time_name}}
-    )
-  
-  # Format data.
+  if (boot) .ValidateResamplingReps(reps)
   data <- FormatData(
     data,
     arm_name = NULL,
     cens_after_last = cens_after_last,
+    idx_name = idx_name,
+    status_name = status_name,
     strata = strata,
+    time_name = time_name,
     jump_weights = jump_weights
   )
-  
-  # Truncation time.
-  if (is.null(tau)) {
-    max_t <- NULL
-    tau <- data %>% 
-      dplyr::summarise(max_t = max(time)) %>% 
-      dplyr::pull(max_t) %>% min()
-  }
+
+  tau <- .ResolveAUCTau(tau, .FollowUpByGroup(data, "strata"))
 
   # Calculate AUC.
   data$arm <- 0
@@ -107,31 +99,38 @@ SingleArmAUC <- function(
 #' the mean cumulative count curves, comparing treatment (arm = 1) with
 #' reference (arm = 0).
 #' 
-#' Two methods of p-value calculation are available. For 'perm', treatment
-#' assignments are permuted on each iteration, and the p-value is the
-#' proportion of the *null* statistics that are as or more extreme than
-#' the *observed* statistics. For 'boot', the p-value is twice the proportion
-#' of bootstrap replicates on which the sign of the difference is areas is
-#' reversed.
+#' Permutation tests shuffle treatment assignments at the subject level within
+#' the supplied strata, or across subjects when strata are omitted. Use this
+#' test when the assignments are exchangeable under the null within those
+#' strata. The two-sided Monte Carlo tail includes ties. Bootstrap p-values
+#' use centered contrasts, with ratios tested on the log scale. The bootstrap
+#' ratio interval requires a positive reference area in the data and every
+#' draw. Log-ratio tests also require positive treatment areas.
 #'
 #' @param data Data.frame. 
 #' @param alpha Type I error level.
 #' @param arm_name Name of column containing treatment arm. Must be coded as 1
 #'   for treatment, 0 for reference.
 #' @param boot Logical, construct bootstrap confidence intervals (slow)?
-#' @param cens_after_last Should subjects who lack an explicit censoring time
-#'   be censored after their last observed event? 
-#' @param covars Optional covariate matrix. Rows should correspond with the
-#'   subject index `idx`. Factor and interaction terms should be expanded.
+#' @param cens_after_last Add censoring at the last recurrent event for subjects
+#'   without a terminal row? If \code{FALSE}, a censoring or death row is required.
+#' @param covars Optional baseline covariates. Supply one row per input
+#'   observation in input order or one row per subject keyed by `idx_name`.
+#'   Expand factor and interaction terms before fitting.
 #' @param idx_name Name of column containing a unique subject index.
 #' @param perm Logical, perform permutation test (slow)?
 #' @param reps Number of replicates for bootstrap/permutation inference.
 #' @param status_name Name of column containing the status. Must be coded as 0 for
 #'   censoring, 1 for event, 2 for death. Each subject should have an 
 #'   observation-terminating event, either censoring or death.
-#' @param strata Optional stratification factor. Should not be provided if a
-#'   covariate matrix is provided.
-#' @param tau Numeric truncation time.
+#' @param strata Optional stratum per input row, constant within subject.
+#'   Each observed stratum must include both arms. Supply either strata or
+#'   covariates.
+#' @param tau Non-negative truncation time. The default uses the common supported
+#'   follow-up across contributing arms and strata. A supplied time beyond that
+#'   support or the observed follow-up range is used with a warning and constant
+#'   continuation of the fitted curves. Arm-stratum groups that end in death
+#'   for all subjects still at risk do not shorten the common follow-up.
 #' @param time_name Name of column containing the observation time.
 #' @param jump_weights Optional column of jump weights, controlling the size of the jump
 #'   in the cumulative count curve at times with status == 1.
@@ -190,46 +189,31 @@ CompareAUCs <- function(
     stop(msg)
   }
   
-  # Rename columns as necessary.
-  arm <- idx <- status <- time <- NULL
-  data <- data %>%
-    dplyr::rename(
-      arm = {{arm_name}},
-      idx = {{idx_name}},
-      status = {{status_name}},
-      time = {{time_name}}
-    ) %>%
-    dplyr::select(arm, idx, status, time)
-  
-  # Check that no patient are in both arms.
-  arm1_idx <- unique(data$idx[data$arm == 1])
-  arm0_idx <- unique(data$idx[data$arm == 0])
-  repeated_indices <- length(intersect(arm1_idx, arm0_idx))
-  if (repeated_indices > 0) {
-    msg <- paste0(
-      "Patients in different arms with the same identifier (idx)\n",
-      "were detected. Each patient should have a unique identifier."
-    )
-    stop(msg)
-  }
-  
-  # Format data.
+  if (boot || perm) .ValidateResamplingReps(reps)
   data <- FormatData(
     data,
+    arm_name = arm_name,
     cens_after_last = cens_after_last,
     covars = covars,
+    idx_name = idx_name,
+    status_name = status_name,
     strata = strata,
+    time_name = time_name,
     jump_weights = jump_weights
   )
-  
-  # Truncation time.
-  if (is.null(tau)) {
-    max_t <- NULL
-    tau <- data %>% 
-      dplyr::group_by(arm) %>% 
-      dplyr::summarise(max_t = max(time)) %>% 
-      dplyr::pull(max_t) %>% min()
+  if (!setequal(data$arm, 0:1)) {
+    stop("Supply observations in both arms, coded 0 and 1.", call. = FALSE)
   }
+  if (!is.null(data$strata)) {
+    arm_counts <- vapply(split(data$arm, data$strata, drop = TRUE),
+                         function(arm) length(unique(arm)), integer(1L))
+    if (any(arm_counts != 2L)) {
+      stop("Each observed stratum must include subjects from both arms.", call. = FALSE)
+    }
+  }
+
+  groups <- if (is.null(data$strata)) "arm" else c("arm", "strata")
+  tau <- .ResolveAUCTau(tau, .FollowUpByGroup(data, groups))
   
   # Select analysis method.
   if (!is.null(covars)) {

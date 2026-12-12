@@ -52,7 +52,8 @@ MCFCurve <- function(
 #' Number at Risk Curve
 #' 
 #' Return a function that calculates the number at risk for a single
-#' treatment arm.
+#' treatment arm. Subjects are counted at their terminal time and are
+#' removed immediately afterward.
 #' 
 #' @param data Data.frame.
 #' @param idx_name Name of index (subject identifier) column in data.
@@ -77,26 +78,18 @@ NARCurve <- function(
     jump_weights = NULL
   )
   
-  # Fit cumulative incidence curve.
+  .AtRiskCurve(df)
+}
+
+.AtRiskCurve <- function(data) {
   fit <- CalcMCF(
-    idx = df$idx,
-    status = df$status,
-    time = df$time,
-    jump_weights = df$jump_weights,
+    idx = data$idx,
+    status = data$status,
+    time = data$time,
     calc_var = FALSE
   )
-  
-  # Case where last observation is censoring or death.
-  last_row <- fit[nrow(fit), ]
-  last_row$time <- last_row$time + 1e-8
-  last_row$nar <- last_row$nar - (last_row$censor + last_row$death)
-  fit <- rbind(fit, last_row)
-  
-  g <- stats::stepfun(
-    x = fit$time, 
-    y = c(length(unique(df$idx)), fit$nar)
-  )
-  return(g)
+  after_exit <- fit$nar - fit$censor - fit$death
+  stats::stepfun(fit$time, c(fit$nar[1L], after_exit), right = TRUE)
 }
 
 

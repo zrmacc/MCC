@@ -18,8 +18,8 @@ GenPseudo(
 \arguments{
 \item{data}{Data.frame.}
 
-\item{cens_after_last}{Should subjects who lack an explicit censoring time
-be censored after their last observed event?}
+\item{cens_after_last}{Add censoring at the last recurrent event for subjects
+without a terminal row? If \code{FALSE}, a censoring or death row is required.}
 
 \item{idx_name}{Name of column containing a unique subject index.}
 

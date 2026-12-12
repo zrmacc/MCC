@@ -20,5 +20,6 @@ stepfun.
 }
 \description{
 Return a function that calculates the number at risk for a single
-treatment arm.
+treatment arm. Subjects are counted at their terminal time and are
+removed immediately afterward.
 }

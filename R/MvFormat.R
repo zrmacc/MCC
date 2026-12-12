@@ -27,57 +27,27 @@ FormatMvData <- function(
     time_name = "time"
 ) {
 
-  # Rename core columns.
-  key_cols <- c(arm_name, idx_name, status_name, time_name)
-  has_event_type <- event_type_name %in% names(data)
-  if (has_event_type) {
-    key_cols <- c(key_cols, event_type_name)
+  if (!event_type_name %in% names(data)) {
+    data <- FormatData(data, arm_name = arm_name, cens_after_last = cens_after_last,
+                       covars = covars, idx_name = idx_name, status_name = status_name,
+                       time_name = time_name)
+    data$event_type <- 1L
+    return(list(data = data, event_types = 1L, K = 1L, univariate_path = TRUE))
   }
 
+  key_cols <- c(arm_name, idx_name, status_name, time_name, event_type_name)
   data <- data %>%
     dplyr::select(dplyr::all_of(key_cols)) %>%
     dplyr::rename(
-      arm = {{ arm_name }},
-      idx = {{ idx_name }},
-      status = {{ status_name }},
-      time = {{ time_name }}
+      arm = dplyr::all_of(arm_name),
+      idx = dplyr::all_of(idx_name),
+      status = dplyr::all_of(status_name),
+      time = dplyr::all_of(time_name),
+      event_type = dplyr::all_of(event_type_name)
     )
-
-  if (has_event_type) {
-    data <- data %>% dplyr::rename(event_type = {{ event_type_name }})
-  } else {
-    data$event_type <- 1L
-    has_event_type <- FALSE
-  }
-
-  # Univariate shortcut: delegate to FormatData when no explicit event types.
-  if (!has_event_type) {
-    data <- FormatData(
-      data = data,
-      arm_name = "arm",
-      cens_after_last = cens_after_last,
-      covars = covars,
-      idx_name = "idx",
-      status_name = "status",
-      time_name = "time"
-    )
-    data$event_type <- 1L
-    out <- list(
-      data = data,
-      event_types = 1L,
-      K = 1L,
-      univariate_path = TRUE
-    )
-    return(out)
-  }
-
-  # Multivariate path.
+  .ValidateHistoryColumns(data)
+  if (!is.null(covars)) data <- .AttachCovariates(data, covars, idx_name)
   data <- ConvertIdxToInt(data)
-
-  if (!is.null(covars)) {
-    data <- cbind(data, covars)
-  }
-
   data$jump_weights <- 1
 
   # Recurrent rows must have event_type; terminals may be NA (global).
@@ -86,7 +56,12 @@ FormatMvData <- function(
     stop("Recurrent events (status == 1) must have a non-missing event_type.")
   }
 
-  typed_k <- data[["event_type"]][!is.na(data[["event_type"]])]
+  typed_k <- data$event_type[!is.na(data$event_type)]
+  if (!length(typed_k)) stop("Supply at least one event type.", call. = FALSE)
+  if (!is.numeric(typed_k) || any(!is.finite(typed_k) | typed_k != trunc(typed_k) |
+                                  abs(typed_k) > .Machine$integer.max)) {
+    stop("Non-missing event types must be integer codes.", call. = FALSE)
+  }
   event_types <- sort(unique(as.integer(typed_k)))
   K <- length(event_types)
 
@@ -98,7 +73,7 @@ FormatMvData <- function(
     cens_after_last = cens_after_last
   )
 
-  .CheckMvTerminalEvents(
+  out$follow_up <- .MvFollowUp(
     data = data,
     event_types = event_types,
     cens_after_last = cens_after_last
@@ -164,19 +139,16 @@ FormatMvData <- function(
     )
   }
 
-  if (NROW(typed_term) > 0) {
-    terminal <- typed_term
-  } else if (NROW(global_term) > 0) {
-    terminal <- global_term
-  } else {
-    terminal <- NULL
-  }
-
-  if (!is.null(terminal)) {
-    term_time <- terminal[["time"]][1]
-    keep_rec <- recurrent[["time"]] <= term_time
-    keep_rec[is.na(keep_rec)] <- FALSE
-    recurrent <- recurrent[keep_rec, , drop = FALSE]
+  terminal <- NULL
+  candidates <- rbind(typed_term, global_term)
+  if (nrow(candidates)) {
+    earliest <- which(candidates$time == min(candidates$time))
+    terminal <- candidates[earliest[which.max(candidates$status[earliest])], , drop = FALSE]
+    if (any(recurrent$time > terminal$time)) {
+      sid <- if (is.null(subj$orig_idx)) subj$idx[1L] else subj$orig_idx[1L]
+      stop("Subject ", sid, " has a recurrent event after the observation terminating time",
+           " for event type ", k, ".", call. = FALSE)
+    }
   }
 
   return(list(
@@ -186,62 +158,39 @@ FormatMvData <- function(
 }
 
 
-#' Validate observation-terminating events per at-risk event type.
+#' Validate and summarize follow-up per arm and at-risk event type.
 #'
 #' @param data Formatted multivariate data.
 #' @param event_types Event type levels.
 #' @param cens_after_last Add censoring after the last recurrent event?
-#' @return Invisible NULL.
+#' @return Last follow-up time and whether the risk set ended in death, per arm and event type.
 #' @noRd
-.CheckMvTerminalEvents <- function(
+.MvFollowUp <- function(
     data,
     event_types,
     cens_after_last
 ) {
 
-  missing_term <- character(0)
-  missing_any <- character(0)
-
-  for (k in event_types) {
+  subjects <- split(data, data$idx)
+  terminals <- lapply(event_types, function(k) {
     at_risk_idx <- .MvAtRiskIdx(data = data, k = k)
-    for (sid in at_risk_idx) {
-      subj <- data[data[["idx"]] == sid, , drop = FALSE]
+    rows <- lapply(subjects[as.character(at_risk_idx)], function(subj) {
       parts <- .TerminalForProcessK(subj = subj, k = k)
-      has_rec <- NROW(parts$recurrent) > 0
-      has_term <- !is.null(parts$terminal)
-      label <- paste0("idx ", sid, ", event_type ", k)
-
-      if (has_term) {
-        next
+      terminal <- parts$terminal
+      if (is.null(terminal)) {
+        if (!cens_after_last) {
+          stop("Subject ", subj$orig_idx[1L], " requires a terminal row (censoring or death) ",
+               "for event type ", k, " when cens_after_last = FALSE.", call. = FALSE)
+        }
+        terminal <- parts$recurrent[which.max(parts$recurrent$time), , drop = FALSE]
+        terminal$status <- 0L
       }
-      if (has_rec && !cens_after_last) {
-        missing_term <- c(missing_term, label)
-      } else if (!has_rec) {
-        missing_any <- c(missing_any, label)
-      }
-    }
-  }
-
-  if (length(missing_term) > 0 && !cens_after_last) {
-    warning(
-      "Patients without observation terminating events were found for: ",
-      paste(missing_term, collapse = "; "),
-      ".",
-      call. = FALSE
-    )
-  }
-
-  if (length(missing_any) > 0) {
-    warning(
-      "At-risk patients with no recurrent events and no observation ",
-      "terminating event were found for: ",
-      paste(missing_any, collapse = "; "),
-      ".",
-      call. = FALSE
-    )
-  }
-
-  return(invisible(NULL))
+      terminal$event_type <- k
+      terminal[c("arm", "event_type", "time", "status")]
+    })
+    do.call(rbind, rows)
+  })
+  .FollowUpByGroup(do.call(rbind, terminals), c("arm", "event_type"))
 }
 
 
@@ -328,21 +277,6 @@ FormatMvData <- function(
   rownames(proc_out) <- NULL
   if ("obs_end" %in% names(proc_out)) {
     proc_out[["obs_end"]] <- NULL
-  }
-
-  keep_idx <- proc_out %>%
-    dplyr::group_by(.data[["idx"]]) %>%
-    dplyr::summarise(
-      n_term = sum(.data[["status"]] %in% c(0L, 2L)),
-      .groups = "drop"
-    ) %>%
-    dplyr::filter(.data[["n_term"]] == 1L) %>%
-    dplyr::pull(.data[["idx"]])
-  proc_out <- proc_out[proc_out[["idx"]] %in% keep_idx, , drop = FALSE]
-  rownames(proc_out) <- NULL
-
-  if (NROW(proc_out) < 1) {
-    return(empty_proc())
   }
 
   return(proc_out)

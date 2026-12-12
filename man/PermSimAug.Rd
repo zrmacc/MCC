@@ -2,29 +2,22 @@
 % Please edit documentation in R/Permutation.R
 \name{PermSimAug}
 \alias{PermSimAug}
-\title{Permutation Inference for Augmentation Estimator}
+\title{Permutation draws for an augmented comparison}
 \usage{
-PermSimAug(data, obs_stats, tau, alpha = 0.05, reps = 2000)
+PermSimAug(data, tau, alpha = 0.05, reps = 2000)
 }
 \arguments{
-\item{data}{Data.frame containing: (idx, time, status, arm, covars).}
-
-\item{obs_stats}{Observed contrasts.}
+\item{data}{Formatted long-format event data.}
 
 \item{tau}{Truncation time.}
 
-\item{alpha}{Type I error.}
+\item{alpha}{Two-sided significance level.}
 
-\item{reps}{Simulations replicates.}
+\item{reps}{Number of permutations.}
 }
 \value{
-Data.frame containing:
-\itemize{
-  \item Permutation difference 'perm_diff' and ratio 'perm_ratio' of areas.
-  \item Indicators that the permutation difference or ratio was as or more extreme
-    than the observed difference or ratio.
-}
+Data frame of permuted adjusted differences.
 }
 \description{
-Permutation Inference for Augmentation Estimator
+Permutation draws for an augmented comparison
 }

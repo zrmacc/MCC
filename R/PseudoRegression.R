@@ -15,8 +15,8 @@
 #' @param covariates Optional subject-level data frame containing the subject
 #'   identifier and variables used by \code{formula}. If omitted, these
 #'   variables are extracted from \code{data} and must be constant by subject.
-#' @param cens_after_last Should subjects without an explicit terminal row be
-#'   censored after their last observed event?
+#' @param cens_after_last Add censoring at the last recurrent event for subjects
+#'   without a terminal row? If \code{FALSE}, a censoring or death row is required.
 #' @param idx_name Name of the subject identifier column.
 #' @param status_name Name of the status column: 0 censoring, 1 recurrent event,
 #'   and 2 death.

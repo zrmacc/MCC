@@ -1024,31 +1024,7 @@
     return(g)
   }
 
-  if (!any(proc[["status"]] == 1L)) {
-    g <- stats::stepfun(x = 0, y = c(0, 0))
-    return(g)
-  }
-
-  fit <- CalcMCF(
-    idx = proc[["idx"]],
-    status = proc[["status"]],
-    time = proc[["time"]],
-    jump_weights = proc[["jump_weights"]],
-    calc_var = FALSE
-  )
-
-  last_row <- fit[nrow(fit), , drop = FALSE]
-  last_row[["time"]] <- last_row[["time"]] + 1e-8
-  last_row[["nar"]] <- last_row[["nar"]] - (
-    last_row[["censor"]] + last_row[["death"]]
-  )
-  fit <- rbind(fit, last_row)
-
-  g <- stats::stepfun(
-    x = fit[["time"]],
-    y = c(length(unique(proc[["idx"]])), fit[["nar"]])
-  )
-  return(g)
+  .AtRiskCurve(proc)
 }
 
 
@@ -1237,8 +1213,8 @@ MvMultiArmNARFrame <- function(
 #' event type for one sample.
 #'
 #' @param data Data.frame in long format with an \code{event_type} column.
-#' @param cens_after_last Censor subjects without a terminal row after their
-#'   last recurrent event?
+#' @param cens_after_last Add censoring at the last recurrent event for an
+#'   at-risk process without a terminal row? If \code{FALSE}, a row is required.
 #' @param event_type_name Name of event type column.
 #' @param idx_name Name of subject index column.
 #' @param status_name Name of status column.
@@ -1283,8 +1259,8 @@ MvMCFCurve <- function(
 #' Multivariate Number at Risk Curves
 #'
 #' @param data Data.frame in long format with an \code{event_type} column.
-#' @param cens_after_last Censor subjects without a terminal row after their
-#'   last recurrent event?
+#' @param cens_after_last Add censoring at the last recurrent event for an
+#'   at-risk process without a terminal row? If \code{FALSE}, a row is required.
 #' @param event_type_name Name of event type column.
 #' @param idx_name Name of subject index column.
 #' @param status_name Name of status column.
@@ -1348,8 +1324,8 @@ MvNARCurve <- function(
 #'   arms).
 #' @param color Line color when a single arm is plotted.
 #' @param color_lab Legend label when a single arm is plotted.
-#' @param cens_after_last Censor subjects without a terminal row after their
-#'   last recurrent event?
+#' @param cens_after_last Add censoring at the last recurrent event for an
+#'   at-risk process without a terminal row? If \code{FALSE}, a row is required.
 #' @param event_type_name Name of event type column.
 #' @param event_type_labs Optional labels for each event type.
 #' @param idx_name Name of subject index column.

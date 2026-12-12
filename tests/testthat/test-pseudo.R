@@ -1,7 +1,11 @@
 test_that("Compare pseudo-value calculation with jackknife.", {
   
   AUC <- function(data, tau) {
-    fit <- SingleArmAUC(data = data, tau = tau)
+    if (tau > max(data$time)) {
+      expect_warning(fit <- SingleArmAUC(data = data, tau = tau), "beyond the observed follow-up range")
+    } else {
+      fit <- SingleArmAUC(data = data, tau = tau)
+    }
     return(fit@MargAreas$area)
   }
   

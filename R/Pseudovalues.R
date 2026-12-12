@@ -5,8 +5,8 @@
 #' Generate Pseudovalues
 #'
 #' @param data Data.frame.
-#' @param cens_after_last Should subjects who lack an explicit censoring time
-#'   be censored after their last observed event?
+#' @param cens_after_last Add censoring at the last recurrent event for subjects
+#'   without a terminal row? If \code{FALSE}, a censoring or death row is required.
 #' @param idx_name Name of column containing a unique subject index.
 #' @param status_name Name of column containing the status. Must be coded as 0 for
 #'   censoring, 1 for event, 2 for death. Each subject should have an
@@ -66,20 +66,14 @@ GenPseudo <- function(
 
   type <- match.arg(type)
 
-  # Rename columns as necessary.
-  idx <- orig_idx <- time <- status <- NULL
-  data <- data %>%
-    dplyr::rename(
-      idx = {{idx_name}},
-      status = {{status_name}},
-      time = {{time_name}}
-    )
-
-  # Format data.
+  idx <- orig_idx <- NULL
   data <- FormatData(
     data,
     arm_name = NULL,
     cens_after_last = cens_after_last,
+    idx_name = idx_name,
+    status_name = status_name,
+    time_name = time_name,
     jump_weights = jump_weights,
     keep_orig_idx = TRUE
   )

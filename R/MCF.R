@@ -27,6 +27,8 @@
 #'   exact empirical influence-function contribution at each time, and
 #'   \code{se_mcf = sqrt(var_mcf / n)}, where \code{n} is the number of subjects.
 #'   These pointwise variances are allowed to decrease over time.
+#'   A subject without a censoring or death row stays at risk through the end
+#'   of the supplied time grid. See \code{FormatData} to add or require terminal rows.
 #' @export
 CalcMCF <- function(
   idx,
@@ -38,9 +40,8 @@ CalcMCF <- function(
   
   # Jump weights.
   n <- length(idx)
-  if (is.null(jump_weights)) {
-    jump_weights <- rep(1, n)
-  }
+  if (is.null(jump_weights)) jump_weights <- 1
+  if (length(jump_weights) == 1L) jump_weights <- rep(jump_weights, n)
   
   # Call MCF.
   out <- CalcMCFCpp(
