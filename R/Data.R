@@ -215,6 +215,12 @@ GenData <- function(
     tau = 4
 ) {
 
+  if (length(n_event_types) != 1L || !is.numeric(n_event_types) ||
+      !is.finite(n_event_types) || n_event_types != floor(n_event_types))
+    stop("n_event_types must be a single finite integer.", call. = FALSE)
+  if (length(censoring_rate) != 1L || !is.numeric(censoring_rate) ||
+      !is.finite(censoring_rate) || censoring_rate < 0)
+    stop("Supply a nonnegative censoring rate.", call. = FALSE)
   n_event_types <- as.integer(n_event_types)
   if (n_event_types < 1L) {
     stop("n_event_types must be at least 1.", call. = FALSE)
