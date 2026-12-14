@@ -1,3 +1,8 @@
+## Version 0.10.1
+
+* Reject fractional process counts and negative censoring rates in GenData.
+* Avoid splitting and recombining complete subject histories in FormatData.
+
 ## Version 0.10.0
 
 * Preserve stratum and covariate alignment when long-format data are reordered. Accept subject-level baseline covariates keyed by subject ID, and validate that subjects stay in one arm and stratum and that each comparison stratum contains both arms.
