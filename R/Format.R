@@ -252,12 +252,16 @@ FormatData <- function(
     dplyr::mutate(obs_end = 1 * (status != 1)) %>%
     dplyr::arrange(idx, time, .data[["obs_end"]])
   
-  # Format each subject.
-  split_data <- split(x = data, f = data$idx)
-  format_data <- lapply(split_data, function(x) {
-    FormatSubj(x, cens_after_last = cens_after_last)
-  })
-  data <- do.call(rbind, format_data)
+  # Complete ordered histories already have the required row structure.
+  # Retain per-subject formatting for censoring and error diagnostics.
+  last <- !duplicated(data$idx, fromLast = TRUE)
+  if (!all((data$obs_end == 1L) == last)) {
+    split_data <- split(x = data, f = data$idx)
+    format_data <- lapply(split_data, function(x) {
+      FormatSubj(x, cens_after_last = cens_after_last)
+    })
+    data <- do.call(rbind, format_data)
+  }
   rownames(data) <- NULL
   
   data$obs_end <- NULL
